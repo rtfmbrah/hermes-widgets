@@ -2,6 +2,10 @@
 
 Use these blocks directly or copy the closest widget. All components live under `src/components/`; all colors use the semantic `--h-*` tokens defined on `.hw-scope` in `src/assets/index.css`.
 
+## ScatterPlot (`src/components/chart/ScatterPlot.vue`)
+
+Props: `points` (`x`, `y`, optional `label`, `group`, `size`, `color`), `groups` (`id`, optional `label`, `color`), `xDomain` / `yDomain` (auto nice domains when omitted), `xLabel` / `yLabel`, `height` (`220`), `showLegend` (`true`), `trendline` (`false`; least-squares fit across all points), `hover` (`true`), `label`. Responsive via `ResizeObserver`; grid + axes; palette accent, amber, green, blue, pink; clipped points and fit; nearest-point hover within 16 px with tooltip lines for label, group and coordinates; legend below. Demo: `src/widgets/ScatterDemo.vue` (16 car points in Petrol/Diesel groups, kerb weight vs. consumption, pooled trendline, Pearson `r` badge computed live; ~343 px desktop, ~391 px mobile; export ~745 kB).
+
 ## LinePlot (`src/components/chart/LinePlot.vue`)
 
 ```ts

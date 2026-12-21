@@ -1,5 +1,6 @@
 import type { Component } from 'vue'
 import BarChartDemo from './BarChartDemo.vue'
+import ScatterDemo from './ScatterDemo.vue'
 import CompoundInterest from './CompoundInterest.vue'
 import EmbedDemos from './EmbedDemos.vue'
 import ExplainerDemo from './ExplainerDemo.vue'
@@ -48,6 +49,12 @@ export const widgets: WidgetEntry[] = [
     title: 'Bar Chart',
     lead: 'Grouped or stacked bars with hover details',
     component: BarChartDemo,
+  },
+  {
+    slug: 'scatter-demo',
+    title: 'Scatter Plot',
+    lead: 'Grouped points, least-squares line and hover details',
+    component: ScatterDemo,
   },
   {
     slug: 'compound-interest',
