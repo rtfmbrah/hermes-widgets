@@ -11,7 +11,7 @@ import SvgStage from '@/components/svg/SvgStage.vue'
       Freie SVG-Fläche über <span class="font-mono text-[11px]">SvgStage</span> – Linien, Flächen, Pfeile und Beschriftungen mit den <span class="font-mono text-[11px]">sg-*</span>-Klassen.
     </p>
 
-    <div class="mt-2.5">
+    <div class="mt-2.5 max-w-[640px]">
       <SvgStage view-box="0 0 520 200" label="Regelkreis: Regler, Strecke und Rückführung">
         <defs>
           <marker id="sk-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
