@@ -20,6 +20,7 @@ import TimingDemo from './TimingDemo.vue'
 import DijkstraDemo from './DijkstraDemo.vue'
 import StateMachineDemo from './StateMachineDemo.vue'
 import GanttDemo from './GanttDemo.vue'
+import PipelineDemo from './PipelineDemo.vue'
 import SvgSketch from './SvgSketch.vue'
 import ThreePlayground from './ThreePlayground.vue'
 
@@ -96,6 +97,12 @@ export const widgets: WidgetEntry[] = [
     title: 'Node Graph',
     lead: 'Dijkstra shortest path with animated steps',
     component: DijkstraDemo,
+  },
+  {
+    slug: 'pipeline-demo',
+    title: 'CPU Pipeline',
+    lead: 'Five-stage pipeline with a load-use stall',
+    component: PipelineDemo,
   },
   {
     slug: 'gantt-demo',
