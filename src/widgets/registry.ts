@@ -1,6 +1,7 @@
 import type { Component } from 'vue'
 import CompoundInterest from './CompoundInterest.vue'
 import EmbedDemos from './EmbedDemos.vue'
+import ExplainerDemo from './ExplainerDemo.vue'
 import FunctionPlot from './FunctionPlot.vue'
 import HexPortsDiagram from './HexPortsDiagram.vue'
 import ModularDeployment from './ModularDeployment.vue'
@@ -56,5 +57,11 @@ export const widgets: WidgetEntry[] = [
     title: 'Fest eingebettet',
     lead: 'Templates ohne Eingaben und Controls',
     component: EmbedDemos,
+  },
+  {
+    slug: 'explainer-demo',
+    title: 'Animierte Erklärung',
+    lead: 'Schrittweise animierte SVG-Szene',
+    component: ExplainerDemo,
   },
 ]

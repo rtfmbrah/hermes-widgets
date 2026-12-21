@@ -104,7 +104,7 @@ function readGroup(s: string, i: number): { content: string, end: number } | nul
       if (depth === 0) return { content: s.slice(k + 1, j), end: j + 1 }
     }
   }
-  throw new Error('Geschweifte Klammer ist nicht geschlossen.')
+  throw new Error('Unclosed curly brace.')
 }
 
 function readBound(src: string, start: number): { content: string, end: number } | null {
@@ -123,20 +123,20 @@ function parseIntegral(src: string, start: number): { expr: string, end: number 
     while (k < src.length && /\s/.test(src[k]!)) k++
     if (src[k] === '_' && !lower) {
       lower = readBound(src, k + 1)
-      if (!lower) throw new Error('\\int: Untergrenze fehlt.')
+      if (!lower) throw new Error('\\int: lower bound is missing.')
       k = lower.end
     } else if (src[k] === '^' && !upper) {
       upper = readBound(src, k + 1)
-      if (!upper) throw new Error('\\int: Obergrenze fehlt.')
+      if (!upper) throw new Error('\\int: upper bound is missing.')
       k = upper.end
     }
   }
-  if (!lower || !upper) throw new Error('\\int braucht Unter- und Obergrenze, z. B. \\int_{0}^{x} \\sin(t) dt.')
+  if (!lower || !upper) throw new Error('\\int requires lower and upper bounds, e.g. \\int_{0}^{x} \\sin(t) dt.')
   const rest = src.slice(k)
   const m = /(^|[^a-zA-Z\\])d\s*([a-zA-Z])\s*$/.exec(rest)
-  if (!m) throw new Error('\\int braucht ein Differential am Ende, z. B. dt.')
+  if (!m) throw new Error('\\int requires a differential at the end, e.g. dt.')
   const body = rest.slice(0, m.index + m[1]!.length)
-  if (!body.trim()) throw new Error('\\int braucht einen Integranden.')
+  if (!body.trim()) throw new Error('\\int requires an integrand.')
   const expr = `int((${latexToExpr(lower.content)}),(${latexToExpr(upper.content)}),${m[2]!.toLowerCase()},(${latexToExpr(body)}))`
   return { expr, end: src.length }
 }
@@ -167,14 +167,14 @@ function latexToExpr(src: string): string {
     }
     if (name === 'operatorname') {
       const g = readGroup(src, j)
-      if (!g) throw new Error('\\operatorname braucht ein Argument.')
+      if (!g) throw new Error('\\operatorname requires an argument.')
       out += g.content.trim()
       i = g.end
       continue
     }
     if (name === 'mathrm' || name === 'text' || name === 'textrm') {
       const g = readGroup(src, j)
-      if (!g) throw new Error(`\\${name} braucht ein Argument.`)
+      if (!g) throw new Error(`\\${name} requires an argument.`)
       out += g.content.replace(/\s+/g, '')
       i = g.end
       continue
@@ -192,9 +192,9 @@ function latexToExpr(src: string): string {
     }
     if (name === 'frac' || name === 'dfrac' || name === 'tfrac') {
       const a = readGroup(src, j)
-      if (!a) throw new Error('\\frac braucht zwei Argumente in Klammern.')
+      if (!a) throw new Error('\\frac requires two brace-wrapped arguments.')
       const b = readGroup(src, a.end)
-      if (!b) throw new Error('\\frac braucht zwei Argumente in Klammern.')
+      if (!b) throw new Error('\\frac requires two brace-wrapped arguments.')
       out += `((${latexToExpr(a.content)})/(${latexToExpr(b.content)}))`
       i = b.end
       continue
@@ -205,7 +205,7 @@ function latexToExpr(src: string): string {
       while (k < src.length && /\s/.test(src[k]!)) k++
       if (src[k] === '[') {
         const close = src.indexOf(']', k)
-        if (close < 0) throw new Error('\\sqrt[...] ist nicht geschlossen.')
+        if (close < 0) throw new Error('\\sqrt[...] is missing a closing bracket.')
         root = src.slice(k + 1, close)
         k = close + 1
       }
@@ -226,7 +226,7 @@ function latexToExpr(src: string): string {
     if (name === 'arccos') { out += 'acos'; i = j; continue }
     if (name === 'arctan') { out += 'atan'; i = j; continue }
     if (LATEX_PASS_THROUGH.has(name)) { out += name; i = j; continue }
-    throw new Error(`Unbekannter Befehl: \\${name}`)
+    throw new Error(`Unknown command: \\${name}`)
   }
   return out
 }
@@ -256,7 +256,7 @@ function tokenize(src: string): Token[] {
     if (/\s/.test(ch)) { i++; continue }
     if (/[0-9.]/.test(ch)) {
       const m = /^(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?/.exec(s.slice(i))
-      if (!m) throw new Error(`Ungültige Zahl bei „${s.slice(i, i + 6)}".`)
+      if (!m) throw new Error(`Invalid number at "${s.slice(i, i + 6)}".`)
       tokens.push({ kind: 'num', value: Number(m[0]) })
       i += m[0].length
       continue
@@ -271,7 +271,7 @@ function tokenize(src: string): Token[] {
     if (ch === '(') { tokens.push({ kind: 'lparen' }); i++; continue }
     if (ch === ')') { tokens.push({ kind: 'rparen' }); i++; continue }
     if (ch === ',') { tokens.push({ kind: 'comma' }); i++; continue }
-    throw new Error(`Unerwartetes Zeichen: „${ch}".`)
+    throw new Error(`Unexpected character: "${ch}".`)
   }
   return tokens
 }
@@ -290,7 +290,7 @@ class Parser {
 
   parse(): Fn {
     const fn = this.parseAdditive()
-    if (this.pos < this.tokens.length) throw new Error('Ausdruck konnte nicht vollständig gelesen werden.')
+    if (this.pos < this.tokens.length) throw new Error('Expression could not be parsed completely.')
     return fn
   }
 
@@ -335,12 +335,12 @@ class Parser {
 
   private parsePrimary(): Fn {
     const t = this.next()
-    if (!t) throw new Error('Ausdruck endet zu früh.')
+    if (!t) throw new Error('Expression ends unexpectedly.')
     if (t.kind === 'num') { const v = t.value; return () => v }
     if (t.kind === 'lparen') {
       const inner = this.parseAdditive()
       const close = this.next()
-      if (!close || close.kind !== 'rparen') throw new Error('Klammer nicht geschlossen.')
+      if (!close || close.kind !== 'rparen') throw new Error('Unclosed parenthesis.')
       return inner
     }
     if (t.kind === 'name') {
@@ -351,14 +351,14 @@ class Parser {
         this.next()
         const lower = this.parseAdditive()
         const c1 = this.next()
-        if (!c1 || c1.kind !== 'comma') throw new Error('int() braucht vier Argumente.')
+        if (!c1 || c1.kind !== 'comma') throw new Error('int() requires four arguments.')
         const upper = this.parseAdditive()
         const c2 = this.next()
-        if (!c2 || c2.kind !== 'comma') throw new Error('int() braucht vier Argumente.')
+        if (!c2 || c2.kind !== 'comma') throw new Error('int() requires four arguments.')
         const varToken = this.next()
-        if (!varToken || varToken.kind !== 'name') throw new Error('int() braucht einen Variablennamen als drittes Argument.')
+        if (!varToken || varToken.kind !== 'name') throw new Error('int() requires a variable name as its third argument.')
         const c3 = this.next()
-        if (!c3 || c3.kind !== 'comma') throw new Error('int() braucht vier Argumente.')
+        if (!c3 || c3.kind !== 'comma') throw new Error('int() requires four arguments.')
         const body: Token[] = []
         let depth = 1
         let tok: Token | undefined
@@ -370,12 +370,12 @@ class Parser {
           }
           body.push(tok)
         }
-        if (!tok) throw new Error('Schließende Klammer für int() fehlt.')
+        if (!tok) throw new Error('Missing closing parenthesis for int().')
         const integrand = new Parser(body, varToken.value).parse()
         return x => integrate(integrand, lower(x), upper(x))
       }
       const def = FUNCTIONS[name]
-      if (!def) throw new Error(`Unbekannter Ausdruck: ${name}`)
+      if (!def) throw new Error(`Unknown expression: ${name}`)
       if (this.peek()?.kind === 'lparen') {
         this.next()
         const args: Fn[] = []
@@ -384,14 +384,14 @@ class Parser {
           while (this.peek()?.kind === 'comma') { this.next(); args.push(this.parseAdditive()) }
         }
         const close = this.next()
-        if (!close || close.kind !== 'rparen') throw new Error(`Schließende Klammer für ${name}() fehlt.`)
-        if (args.length !== def.arity) throw new Error(`${name}() erwartet ${def.arity} Argument(e).`)
+        if (!close || close.kind !== 'rparen') throw new Error(`Missing closing parenthesis for ${name}().`)
+        if (args.length !== def.arity) throw new Error(`${name}() expects ${def.arity} argument(s).`)
         const fn = def.fn
         return x => fn(...args.map(a => a(x)))
       }
-      throw new Error(`${name} braucht Klammern, z. B. ${name}(x).`)
+      throw new Error(`${name} requires parentheses, e.g. ${name}(x).`)
     }
-    throw new Error('Unerwartetes Zeichen im Ausdruck.')
+    throw new Error('Unexpected character in expression.')
   }
 }
 
@@ -404,10 +404,10 @@ export interface CompiledExpression {
 export function compileExpression(raw: string): CompiledExpression {
   try {
     const plain = latexToPlain(raw)
-    if (!plain) return { ok: false, error: 'Leerer Ausdruck.' }
+    if (!plain) return { ok: false, error: 'Empty expression.' }
     const ast = new Parser(tokenize(plain)).parse()
     return { ok: true, evaluate: ast }
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : 'Ungültiger Ausdruck.' }
+    return { ok: false, error: error instanceof Error ? error.message : 'Invalid expression.' }
   }
 }

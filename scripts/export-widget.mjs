@@ -27,7 +27,7 @@ let failed = false
 for (const raw of names) {
   const name = raw.endsWith('.vue') ? raw.slice(0, -4) : raw
   if (!available.includes(name)) {
-    console.error(`Unbekanntes Widget: ${raw}. Vorhanden: ${available.join(', ')}`)
+    console.error(`Unknown widget: ${raw}. Available: ${available.join(', ')}`)
     failed = true
     continue
   }
