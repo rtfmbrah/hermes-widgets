@@ -1,0 +1,103 @@
+---
+name: hermes-widget-library
+description: Build, export, and publish Vue chat widgets.
+version: 0.1.0
+author: Mirza, Hermes Agent
+license: MIT
+platforms: [linux, macos, windows]
+metadata:
+  hermes:
+    tags: [hermes-widgets, vue, shadcn-vue, three, diagrams]
+    related_skills: [widget-router]
+---
+
+# Hermes Widget Library
+
+## Overview
+
+Reusable Vue 3 + Vite + Tailwind v4 + shadcn-vue (reka-nova) components for inline HTML widgets in Hermes chats. Every widget is built as one standalone HTML file (inlined JS/CSS via `vite-plugin-singlefile`) and attached to a reply with `::preview{file="..."}`.
+
+Use `widget-router` first to decide whether a widget is needed and which template fits. This skill covers how to build, change, verify and publish it. Everything in the repo is English: identifiers, comments, errors, README, aria labels and visible UI copy.
+
+## Quick commands
+
+```bash
+pnpm install
+pnpm dev                 # showcase at http://localhost:5173
+pnpm typecheck
+pnpm export              # all widgets
+pnpm export HandshakeDemo # one widget by component name
+```
+
+Showcase URL parameters: `?theme=dark&width=360&widget=handshake-demo`.
+
+Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`http://localhost:5173`); another machine can edit a copy and `scp` files over, then run `pnpm typecheck` and `pnpm export` on the peecee repo.
+
+## Where to change what
+
+| Goal | File |
+|---|---|
+| Add or edit a concrete widget | `src/widgets/<PascalName>.vue` |
+| Register a widget in the showcase | `src/widgets/registry.ts` (`slug`, `title`, `lead`, `component`) |
+| Chart template (series, axes, hover, zero line) | `src/components/chart/LinePlot.vue` |
+| Function plot widget (editable LaTeX/plain math) | `src/widgets/FunctionPlot.vue` + `src/lib/math/expression.ts` |
+| Compound-interest calculator | `src/widgets/CompoundInterest.vue` |
+| 3D scene template (lights, camera, orbit controls) | `src/components/three/ThreeScene.vue` + `src/components/three/types.ts` |
+| 3D playground widget | `src/widgets/ThreePlayground.vue` |
+| Step timeline / explainer controls | `src/components/scrolly/StepStage.vue` |
+| WebGL explainer examples | `src/widgets/ExplainerDemo.vue`, `src/widgets/HandshakeDemo.vue` |
+| SVG canvas template | `src/components/svg/SvgStage.vue` |
+| Free SVG sketch widget | `src/widgets/SvgSketch.vue` |
+| Static architecture diagrams | `src/widgets/HexPortsDiagram.vue`, `src/widgets/ModularDeployment.vue` |
+| Fixed embeds without inputs | `src/widgets/EmbedDemos.vue` |
+| Theme tokens, base CSS, `hw-scope` / `sg-*` styles | `src/assets/index.css` |
+| Showcase shell and layout | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
+| Single-file export script | `scripts/export-widget.mjs` |
+
+Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
+
+## Build a new widget
+
+1. Route the request with `widget-router`; if it is not visual, skip the widget.
+2. Create `src/widgets/<PascalName>.vue` with root `<div class="hw-scope @container p-4 pb-3">`. Use semantic Tailwind tokens (`text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, `bg-secondary`) and shadcn-vue components already in the repo. Avoid portaled shadcn components (Select, Tooltip, Popover) — they leave `.hw-scope` and lose the `--h-*` variables.
+3. Register it in `src/widgets/registry.ts` with a kebab-case `slug` matching the export filename, plus `title` and `lead`. Completion check: `pnpm dev` shows the widget in the showcase.
+4. Make it responsive with container queries (`@min-[620px]:...`), not viewport breakpoints. Keep visible UI text English. No external fonts, scripts, CDNs or image URLs.
+5. Keep height compact: target ≤ ~380 px total at desktop chat width and no horizontal overflow at 360 px. Avoid internal scroll containers; the preview frame sizes from content height.
+6. Run `pnpm typecheck` and `pnpm export <PascalName>`; both must exit 0.
+7. Publish: copy `dist/widgets/<slug>.html` to `~/.hermes/widgets/<slug>.html`, then put `::preview{file="<absolute path to ~/.hermes/widgets/<slug>.html>"}` alone on its own line in the reply. Never deliver an unverified widget.
+
+## Templates at a glance
+
+- **`LinePlot`** — series chart: `series` (`name`, `color`, `points`), `xDomain`, `yDomain`, `includeZero`, `height`, `formatX`, `formatY`, hover. Uses `ResizeObserver`; verify narrow layouts by loading fresh at 360 px.
+- **`FunctionPlot`** — wraps `LinePlot` + `expression.ts`; accepts LaTeX like `\sin(x)`, `\int_{0}^{x} \sin(t)\,dt`, `\mathrm{Si}(x)`, constants like `\pi`. Editable inputs by default; fixed embedding via `editable=false`, `showHeader=false` and `curves`/`xMin`/`xMax`/`height`.
+- **`CompoundInterest`** — starting capital, monthly contribution, rate and term inputs plus chart; copy its input + chart layout for similar calculators.
+- **`ThreeScene`** — WebGL host: `height`, `camera-position`, `fov`, `lights`, `controls: 'orbit' | 'none'`, `bare`, `autoRotate`, and `@ready` giving `{ scene, camera, renderer, element, onFrame, invalidate, dispose }`. Default orbit is free (drag rotate + wheel zoom). For explainer scenes only, pass `rotate-limit` (> 0 rad), `pitch-limit`, `zoom-min`, `zoom-max` for damped limited orbit with rubber-band spring-back. With `bare` + `height="100%"`, the parent must have real height.
+- **`StepStage`** — step timeline template: `steps` (`label`, `caption`, `duration`), `autoplay`, `loop`, `interval`, `aspect`, `height`, `showControls`, `aria-label`; slot receives `{ index, step, progress, playing, count }`; emits `change(index)`. Renders title/caption, prev/play/next, counter and a full-width scrubber. Use `aspect="680 / 210"` for explainers (≈287 px stage at 928 px width, total ≈373 px). Pause via `.sv-btn[aria-label=Pause]`.
+- **`SvgStage`** — responsive SVG canvas for diagrams/sketches; slotted SVG content is styled with `:slotted(.sg-*)`. Use `preserveAspectRatio="xMidYMid meet"`, not `slice`, to avoid cropped labels at 360 px.
+- **`ThreePlayground` / `EmbedDemos`** — interactive 3D playground and fixed embed examples. Keep free OrbitControls here; do not pass limited-orbit props.
+
+Detailed props and patterns are in `references/templates.md` and `references/explainers.md`.
+
+## Rules and pitfalls
+
+- **English only** in repo code and visible UI. Only chat replies stay in the user's language.
+- **Tailwind v4 scanning** — `src/assets/index.css` needs `@source "../widgets"`, `@source "../showcase"` and `@source "../components"`. Dynamic classes need a literal class string somewhere in source. `pnpm dlx shadcn-vue add ...` can re-inject a Google Fonts `@import` and reset `index.css`; strip the font import and re-add `@source` lines after using it, then grep exports for `fonts.googleapis`.
+- **Stability: `pnpm typecheck`/export can crash once with exit 139 (SIGSEGV)** in `vue-tsc`; rerun once before debugging.
+- **Tailwind v4 translate/scale trap** — `-translate-x-1/2` sets the standalone `translate` property, not `transform`. For hover growth on a centered element use `scale: 1.15`, never `transform: translate(...) scale(...)`.
+- **Motion** — animate `opacity`/`transform` only, never height. Prefer keyed elements with CSS animations over `<Transition mode="out-in">` (agent-browser throttles frames and out-in can leave things stuck).
+- **Timeline thumb** — never transition `left` on `.sv-thumb`; only `transition: scale 0.15s ease`. Position with plain `${totalProgress * 100}%`; the fill may transition width only outside `.is-dragging`.
+- **Limited orbit math** — rubber-band overflow uses magnitude on both sides (`value > hi ? value - hi : lo - value`) and pointer targets clamp to `initial ± limit * 1.9`. Keep it explainer-only; ThreePlayground/EmbedDemos must stay free orbit.
+- **Explainer height** — chat preview showed a scrollbar at 427 px total; `aspect="680 / 210"` brings it to ~373 px. Scale the Three.js root from camera aspect and visible width so scenes still fill mobile at 360 px.
+- **WebGL/headless verification** — rAF is heavily throttled in the agent browser; final animated states can take many seconds or never appear in a short screenshot. Pause first, wait several frames, or inject a faster clock via `Page.addScriptToEvaluateOnNewDocument`; WebGL screenshots may catch a blank canvas mid-frame. Set device metrics before navigating, not after.
+- **Canvas text in 3D** — make the canvas wider than you think for bold badge text (e.g. 512×128 for a 30 px label), billboard planes to the camera, keep lighting symmetric or one side looks faded, and dispose CanvasTextures on unmount/ready.
+- **Package manager** — use pnpm on peecee; npm can fail on `allow-scripts` in `~/.npmrc`.
+
+## Verification
+
+- [ ] `pnpm typecheck` exits 0 and `pnpm export <Name>` writes `dist/widgets/<slug>.html`.
+- [ ] Browser check at 960 px and 360 px: no horizontal overflow, no scrollbar, height in budget.
+- [ ] Controls actually change state (click/slider/step seeking) and colors flip with injected frame variables.
+- [ ] `vision_analyze` on screenshots confirms text is legible, nothing overlaps or clips, and English copy is used.
+- [ ] Copied export to `~/.hermes/widgets/` and reply uses the preview directive.
+
+For templates and props see `references/templates.md`; for the WebGL explainer recipe see `references/explainers.md`.

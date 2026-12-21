@@ -1,0 +1,74 @@
+---
+name: widget-router
+description: Decide whether and which chat widget template fits.
+version: 0.1.0
+author: Mirza, Hermes Agent
+license: MIT
+platforms: [linux, macos, windows]
+metadata:
+  hermes:
+    tags: [widgets, routing, visualization, hermes-chat]
+    related_skills: [hermes-widget-library]
+---
+
+# Widget Router
+
+## Overview
+
+Use this skill first whenever a user asks for an explanation, a visual, a chart, a 3D scene, or an interactive example in chat. It decides whether a widget adds value and which template/component to start from. Implementation details live in `hermes-widget-library`; this router only chooses the route.
+
+## When to Use
+
+- A request could become an inline visual: architecture, process, function, data series, numeric what-if, 3D object, step-by-step explainer.
+- You need to decide between plain text, a static diagram, a chart, or an animated/3D widget.
+- The user asks "can you show/draw/visualize this?" but has not named a component.
+
+Don't use for: pure implementation questions after the route is chosen, or simple facts that should stay text.
+
+## Decision gate: text or widget?
+
+Answer in plain text without a widget when the request is:
+- a single fact, a short definition, a list, or a direct yes/no;
+- a small formula that reads fine inline;
+- a code-only answer or a debugging explanation;
+- purely conversational or too vague to visualize.
+
+Build a widget only when at least one of these is true:
+- it shows a relationship, structure, or flow better than prose;
+- it has parameters the user will want to change (function, rate, shape, step);
+- it compares options or shows change over time;
+- it needs spatial depth or motion to be understood (3D, animated process).
+
+If unsure, give the short text answer and offer the visual as a next step.
+
+## Route by request
+
+| Request looks like | Best fit | Start from / why |
+|---|---|---|
+| Ports and adapters, layers, modules, deployment comparison | `HexPortsDiagram.vue` or `ModularDeployment.vue` | Existing diagrams using `SvgStage.vue`; copy structure for a new architecture |
+| Free-form diagram, control loop, state machine, sketch with boxes/arrows/labels | `SvgStage.vue` | `SvgSketch.vue`; responsive SVG slot with `sg-*` classes |
+| Function plot, LaTeX input, integral/derivative, parameterized curve | `FunctionPlot.vue` | `LinePlot.vue` + `expression.ts`; editable by default, bake values in for an embed |
+| Own data series, trends, comparison of measured data | `LinePlot.vue` | Define `series`, `xDomain`, `yDomain`, formatting yourself |
+| Compound interest, growth, rates and contributions | `CompoundInterest.vue` | Editable inputs + `LinePlot`; adapt for similar what-if calculators |
+| 3D object/model viewer, free inspect, rotate and zoom | `ThreePlayground.vue` or `ThreeScene.vue` with `controls="orbit"` | Default free OrbitControls; no `rotate-limit` |
+| Step-by-step "how X works" with ordered phases, ideally 3D | `StepStage.vue` + `ThreeScene.vue` | Copy `ExplainerDemo.vue` or `HandshakeDemo.vue`; limited orbit, full-width timeline |
+| Ordered explanation that is clear in 2.5D/SVG without WebGL | `StepStage.vue` + inline SVG/CSS | Same timeline/controls, lighter scene; finish animations with keyed CSS |
+| Fixed showcase of a template without inputs | `EmbedDemos.vue` pattern | Set `editable=false`, `showControls=false`, `showHeader=false` and pass fixed props |
+| Numeric what-if with a few knobs and a chart | shadcn-vue inputs + `LinePlot.vue` | Follow `CompoundInterest.vue` structure |
+| Static table, short derivation, one number, yes/no | No widget | Plain text is faster and clearer |
+
+## Routing rules
+
+- **Simplest template that works.** Prefer `SvgStage`/`LinePlot` over `ThreeScene`; use 3D only when depth, silhouette, or spatial motion carries meaning.
+- **Static for structure, animated for process.** Architecture and state diagrams stay static; use `StepStage` only when the explanation has an ordered sequence (typically 2–4 steps).
+- **Editable only when useful.** If the user wants to explore values, keep inputs; if values are illustrative, bake them in and remove controls (`EmbedDemos` pattern).
+- **Free orbit is the default for 3D viewers.** Pass `rotate-limit`, `pitch-limit`, `zoom-min`, `zoom-max` only to explainer demos; never to `ThreePlayground`/`EmbedDemos`.
+- **One idea per widget.** Do not combine a calculator, a diagram and a 3D scene; split or pick the main one.
+- **Size budget.** Chat widgets should stay compact: aim for about ≤ 380 px total height at desktop chat width, no horizontal overflow, and no internal scrollbars. Mobile layouts must work at 360 px.
+- **Prefer an existing demo.** If an existing widget almost matches (function graph, compound interest, handshake, monolith/microservices), reuse or lightly parameterize it before writing a new scene.
+
+## Handoff
+
+1. State the route to yourself in one line: text vs widget, template, editable vs fixed, static vs animated.
+2. Load `hermes-widget-library` and follow its procedure for building, verifying, exporting and publishing the widget.
+3. Completion check: the chosen template exists in `src/components` or `src/widgets`, the widget is registered in `src/widgets/registry.ts`, and the final reply uses the preview directive for the exported HTML.

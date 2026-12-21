@@ -1,0 +1,106 @@
+# Template Reference
+
+Use these blocks directly or copy the closest widget. All components live under `src/components/`; all colors use the semantic `--h-*` tokens defined on `.hw-scope` in `src/assets/index.css`.
+
+## LinePlot (`src/components/chart/LinePlot.vue`)
+
+```ts
+interface PlotSeries {
+  name?: string
+  color?: string
+  points: ReadonlyArray<readonly [number, number]>
+  area?: boolean
+  dashed?: boolean
+  width?: number
+}
+```
+
+| Prop | Default | Notes |
+|---|---|---|
+| `series` | required | Array of `PlotSeries`; `NaN` y breaks the line |
+| `xDomain`, `yDomain` | auto | `[min, max]`; otherwise computed from points |
+| `includeZero` | `false` | Keeps zero pinned when all data are ≥ 0 (or ≤ 0) |
+| `height` | `220` | Inner plot height in px |
+| `xTicks`, `yTicks` | `7`, `5` | Target tick counts |
+| `formatX`, `formatY` | `formatNumber` | Axis tick formatters |
+| `formatHoverX`, `formatHoverY` | same | Crosshair tooltip formatters |
+| `showLegend` | `true` | Hides when there is only one series |
+| `hover` | `true` | Crosshair |
+| `areaBase` | `0` | Baseline for `area: true` fills |
+
+The SVG width comes from a `ResizeObserver`; leave the host flexible (`w-full`). Do not set a fixed width. To adjust plot padding edit `pad` (`l/r/t/b`); to change tick density edit the defaults.
+
+## FunctionPlot (`src/widgets/FunctionPlot.vue`)
+
+Props: `curves?: Array<{ expr: string; color?: string; name?: string }>`, `xMin?: string`, `xMax?: string`, `editable?: boolean` (default `true`), `showHeader?: boolean` (default `true`), `height?: number` (default `210`).
+
+```vue
+<FunctionPlot
+  :curves="[{ expr: '\\int_{0}^{x} \\sin(t)\\,dt', color: '#7c6cf0' }]"
+  x-min="0"
+  x-max="12"
+  :editable="false"
+  :show-header="false"
+/>
+```
+
+`src/lib/math/expression.ts` exposes `compileExpression(raw)` and `latexToPlain(raw)`. Supported syntax includes `\sin`, `\cos`, `\ln`, `\sqrt{}`, `\frac{}{}`, powers, `\pi`, `e`, `si(x)` / `\mathrm{Si}(x)`, and definite/indefinite integrals such as `\int_{a}^{b} f(t)\,dt` (variable upper bound allowed). Errors are returned in English and should stay English. Sampling count and the y-view quantile trimming live at the top of `FunctionPlot.vue`; the color palette is `palette` in that file.
+
+## CompoundInterest (`src/widgets/CompoundInterest.vue`)
+
+No props; self-contained example of the calculator pattern: reactive numeric inputs + shadcn-vue `Slider` rows in a `fields` array, computed series passed to `LinePlot`, `formatEuro`/`formatNumber` formatting. Copy its field array and computed series to build another what-if calculator. Change labels, slider ranges and defaults in `fields`.
+
+## ThreeScene (`src/components/three/ThreeScene.vue`)
+
+| Prop | Default | Notes |
+|---|---|---|
+| `height` | `240` | Number (px) or CSS string; with `bare` use `"100%"` |
+| `cameraPosition` | `[3.2, 2.2, 4.2]` | Initial camera position |
+| `fov` | `45` | Perspective field of view |
+| `controls` | `'orbit'` | `'orbit'` or `'none'` |
+| `lights` | `true` | Default hemisphere + key light; set `false` to own the lighting |
+| `autoRotate` | `false` | Only for free OrbitControls |
+| `background` | `null` | CSS color string or `null` for transparent |
+| `bare` | `false` | Removes outer frame/padding so a host can draw it |
+| `rotateLimit` | `0` | `> 0` switches to limited damped orbit (azimuth radians) |
+| `pitchLimit` | `0.3` | Polar limit for limited orbit |
+| `zoomMin`, `zoomMax` | `2`, `12` | Distance limits for limited orbit |
+
+`@ready` emits `ThreeApi`: `{ scene, camera, renderer, controls, element, onFrame(cb) => stop, invalidate(), setAutoRotate(on), dispose() }`. `onFrame` receives `{ dt, elapsed }` in seconds.
+
+- **Free viewer:** pass only `controls="orbit"` (default); used by `ThreePlayground` and `EmbedDemos`. Never pass `rotate-limit` there.
+- **Limited explainer orbit:** pass `rotate-limit`, `pitch-limit`, `zoom-min`, `zoom-max`; use `bare height="100%"` inside `StepStage` with `lights=false` and add lights in the scene callback.
+- Always dispose textures/geometries in `onBeforeUnmount` and stop the frame callback from `onFrame`.
+
+For free 3D scenes copy `ThreePlayground.vue`'s scene-building in `onReady`; for explainer scenes follow `references/explainers.md`.
+
+## StepStage (`src/components/scrolly/StepStage.vue`)
+
+```ts
+interface StepMeta { label?: string; caption?: string; duration?: number }
+```
+
+Props: `steps`, `autoplay` (`true`), `loop` (`true`), `interval` (`3800` ms fallback duration), `aspect` (`'680 / 310'`; use `'680 / 210'` for chat explainers), `height`, `showControls` (`true`), `ariaLabel` (`'Animated explainer'`). Emits `change(index)`. The default slot receives `{ index, step, progress, playing, count }`.
+
+The component owns the stage frame, title, caption and full-width scrubber (click/drag seeks across steps), prev/play/next buttons and counter. Keyboard: ←/→/Space. Pause is `.sv-btn[aria-label=Pause]`; next/prev are `.sv-btn[aria-label="Next step"]` / `"Previous step"`. The timeline is only shown when `showControls` is true. It pauses on pointer down and resumes if it was playing. Do not add a transition to `.sv-thumb`'s `left`; only `scale` animates.
+
+## SvgStage (`src/components/svg/SvgStage.vue`)
+
+Props: `viewBox` (default `'0 0 520 200'`), `label` (aria-label). Slot SVG content is styled through scoped `:slotted()` classes:
+
+- `.sg-box` (card fill/stroke), `.sg-panel`, `.sg-line`, `.sg-acc` (accent stroke), `.sg-acc-fill`, `.sg-mut`, `.sg-mut-fill`, `.sg-dashed`, `.sg-dotted`
+- `.sg-text`, `.sg-text-mut`, `.sg-text-xs`, `.sg-mono`
+
+Keep `preserveAspectRatio="xMidYMid meet"` and give labels enough space at narrow widths. For a full widget example see `SvgSketch.vue`, `HexPortsDiagram.vue`, `ModularDeployment.vue`.
+
+## Formatting helpers (`src/lib/format.ts`)
+
+`formatNumber(value, digits = 2)` and `formatEuro(value, digits = 0)` use cached `Intl.NumberFormat('en-US')` with EUR currency. Use them for axis labels, sliders and hover text so numbers stay consistent.
+
+## Theme and tokens (`src/assets/index.css`)
+
+`.hw-scope` defines `--h-panel`, `--h-card`, `--h-bd`, `--h-fg`, `--h-mut`, `--h-acc` mapped from the frame-injected `--foreground`, `--muted-foreground`, `--accent`, `--border`, `--card`. Never redeclare those five frame names in `:root`. Tailwind semantic utilities (`bg-card`, `text-muted-foreground`, `border-border`, …) map through `@theme inline`. `@source "../widgets"`, `@source "../showcase"` and `@source "../components"` must stay present or Tailwind drops classes from exported widgets. Accent color in charts is typically `#7c6cf0`; change per widget via series `color` or `--h-acc`.
+
+## Fixed embeds (`src/widgets/EmbedDemos.vue`)
+
+Use this pattern when a widget should be illustrative without inputs: pass fixed props (`curves`, `xMin`, `xMax`), disable headers (`showHeader=false`), controls (`showControls=false`), or editing (`editable=false`) as appropriate. Static embedded components still use the same `hw-scope` wrapper and token styling.

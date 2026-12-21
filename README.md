@@ -2,6 +2,15 @@
 
 Component library for the inline widgets Hermes renders in chat (ports & adapters diagrams, function plots, calculators, 3D explainers). Vue 3 + Vite + Tailwind v4 + shadcn-vue.
 
+## Agent skills
+
+Repository-local skills describe how to use and extend the library:
+
+- `skills/widget-router/SKILL.md` — start here for any visualization request; decides whether plain text or a widget is appropriate and routes the request to the best template/component.
+- `skills/hermes-widget-library/SKILL.md` — repository map ("where to change what"), build/export/publish workflow, template summary, rules and pitfalls.
+- `skills/hermes-widget-library/references/templates.md` — props and tuning points for `LinePlot`, `FunctionPlot`, `CompoundInterest`, `ThreeScene`, `StepStage`, `SvgStage`, math/format helpers and theme tokens.
+- `skills/hermes-widget-library/references/explainers.md` — recipe for WebGL explainers with `StepStage` + `ThreeScene`.
+
 ## Commands
 
 ```bash
@@ -16,6 +25,7 @@ Showcase URL parameters: `?theme=dark&width=360&widget=modular-deployment`.
 ## Layout
 
 - `src/widgets/*.vue` – one widget per file, registered in `src/widgets/registry.ts` for the showcase.
+- `skills/` – agent skills (`widget-router`, `hermes-widget-library`) with references for templates and explainers.
 - `src/showcase/` – workshop shell (sidebar, theme/width toggles, frame mock). Development only.
 - `src/components/ui/` – shadcn-vue components (`pnpm dlx shadcn-vue@latest add <name>`).
 - `src/assets/index.css` – theme bridge and base styles for the showcase and exports.
@@ -26,7 +36,7 @@ Showcase URL parameters: `?theme=dark&width=360&widget=modular-deployment`.
 New widgets build on these templates instead of re-implementing charts, 3D or math every time:
 
 - `src/components/chart/LinePlot.vue` – SVG line chart. Props: `series` (`{ name, color, points, area?, dashed?, width? }`), `xDomain`, `yDomain`, `includeZero`, `height`, `xTicks`, `yTicks`, `formatX`, `formatY`, `formatHoverX`, `formatHoverY`, `showLegend`, `hover`, `areaBase`. Nice tick steps, hover tooltip, ResizeObserver + `resize` listener.
-- `src/components/three/ThreeScene.vue` – three.js host. Props: `height`, `cameraPosition`, `fov`, `controls: 'orbit' | 'none'`, `lights`, `autoRotate`, `background`, `bare`, `rotateLimit`, `pitchLimit`, `zoomMin`, `zoomMax`. Event `ready(api)` provides `{ scene, camera, renderer, controls, onFrame(cb), invalidate(), setAutoRotate(on), dispose() }`. Scene and controls live in the widget: `controls="none"` for custom control (sliders, pointer), `'orbit'` for a drag/zoom viewer. With `rotateLimit > 0` the viewer uses a limited orbit instead of free OrbitControls: yaw and pitch stay within a small window around the initial view, drag past the limit meets rubber-band resistance, releasing springs back inside the window, and the wheel zooms between `zoomMin` and `zoomMax`. Extensible to games, model viewers or data visualisation.
+- `src/components/three/ThreeScene.vue` – three.js host. Props: `height`, `cameraPosition`, `fov`, `controls: 'orbit' | 'none'`, `lights`, `autoRotate`, `background`, `bare`, `rotateLimit`, `pitchLimit`, `zoomMin`, `zoomMax`. Event `ready(api)` provides `{ scene, camera, renderer, controls, onFrame(cb), invalidate(), setAutoRotate(on), dispose() }`. Scene and controls live in the widget: `controls="none"` for custom control (sliders, pointer), `'orbit'` for a drag/zoom viewer. Default `'orbit'` is free OrbitControls (used by `ThreePlayground` and `EmbedDemos`). With `rotateLimit > 0` — only for explainer demos — the viewer uses a limited orbit instead: yaw and pitch stay within a small window around the initial view, drag past the limit meets rubber-band resistance, releasing springs back inside the window, and the wheel zooms between `zoomMin` and `zoomMax`. Extensible to games, model viewers or data visualisation.
 - `src/components/scrolly/StepStage.vue` – step-driven explainer template (Claude-artifact style). Props: `steps` (`{ label?, caption?, duration? }[]`), `autoplay`, `loop`, `interval`, `aspect`, `height`, `showControls`, `ariaLabel`. Event `change(index)`; scoped slot `{ index, step, progress, playing, count }`. Renders title/caption overlays and a full-width scrubber timeline with play/pause, previous/next, a step counter and keyboard controls (←/→/Space). The timeline can be clicked or dragged to seek across all steps. Captions move below the stage under 480 px via a container query.
 - `src/lib/math/expression.ts` – `compileExpression(text)` parses plain math and LaTeX (`\frac{}{}`, `\sqrt{}`, `\sin`, `^`, `\cdot`, `\left(… )` …) into `{ ok, evaluate(x), error }`.
 - `src/lib/format.ts` – `formatNumber`, `formatEuro`, `formatCompact` (en-US).
@@ -44,7 +54,7 @@ Example widgets using these blocks: `FunctionPlot.vue`, `CompoundInterest.vue`, 
 - Responsive via container queries (`@min-[620px]:...`), not viewport breakpoints: in the showcase the frame is a container inside a wide window.
 - Animate only `opacity`/`transform` (no height animations; the frame docks to content height). Avoid `mode="out-in"` transitions for text: a keyed span with a CSS animation (`class="swap"`) is robust against dropped rAF frames. `prefers-reduced-motion` is covered globally.
 - No external resources (fonts, CDNs, images). System fonts, everything inline.
-- Target size: 250–450 px tall at 960 px width, under 700 px on mobile, no horizontal overflow.
+- Target size: aim for ≤ 380 px total height at desktop chat width, under 700 px on mobile, no horizontal overflow. (`StepStage` explainers at `aspect="680 / 210"` measure ~373 px total at 928 px width.)
 - Code and UI copy are English: identifiers, comments, error messages, docs, aria labels and visible text.
 
 ## Publishing into chat
