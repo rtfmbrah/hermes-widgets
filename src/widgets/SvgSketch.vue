@@ -11,7 +11,7 @@ import SvgStage from '@/components/svg/SvgStage.vue'
       Freie SVG-Fläche über <span class="font-mono text-[11px]">SvgStage</span> – Linien, Flächen, Pfeile und Beschriftungen mit den <span class="font-mono text-[11px]">sg-*</span>-Klassen.
     </p>
 
-    <div class="mt-2.5 max-w-[640px]">
+    <div class="mx-auto mt-2.5 max-w-[640px]">
       <SvgStage view-box="0 0 520 200" label="Regelkreis: Regler, Strecke und Rückführung">
         <defs>
           <marker id="sk-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -26,8 +26,9 @@ import SvgStage from '@/components/svg/SvgStage.vue'
         <line x1="18" y1="68" x2="56" y2="68" class="sg-mut" marker-end="url(#sk-arrow)" />
 
         <circle cx="70" cy="68" r="12" class="sg-box" />
-        <text x="63" y="62" text-anchor="middle" class="sg-text-xs">+</text>
-        <text x="78" y="78" text-anchor="middle" class="sg-text-xs">−</text>
+        <line x1="62" y1="63" x2="68" y2="63" class="sg-line sg-mut" />
+        <line x1="65" y1="60" x2="65" y2="66" class="sg-line sg-mut" />
+        <line x1="73" y1="74" x2="79" y2="74" class="sg-line sg-mut" />
 
         <line x1="82" y1="68" x2="108" y2="68" class="sg-mut" marker-end="url(#sk-arrow)" />
         <text x="90" y="58" class="sg-text-mut">e</text>
