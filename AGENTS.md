@@ -35,8 +35,10 @@ If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-t
 | Widgets | `src/widgets/*.vue`, registered in `src/widgets/registry.ts` |
 | Line/bar chart templates | `src/components/chart/LinePlot.vue`, `src/components/chart/BarChart.vue` |
 | Sequence diagram template | `src/components/diagram/SequenceDiagram.vue` |
+| Math templates (KaTeX) | `src/components/math/Formula.vue`, `src/components/math/Derivation.vue` |
+| KaTeX fonts/stylesheet trim | `src/assets/katex.css`, `scripts/trim-katex-css.mjs` |
 | Function plot + math parser | `src/widgets/FunctionPlot.vue`, `src/lib/math/expression.ts` |
-| Chart demos | `src/widgets/BarChartDemo.vue`, `src/widgets/SequenceDemo.vue` |
+| Demos (charts, sequence, math) | `src/widgets/BarChartDemo.vue`, `src/widgets/SequenceDemo.vue`, `src/widgets/MathDemo.vue` |
 | Finance/what-if example | `src/widgets/CompoundInterest.vue` |
 | 3D template | `src/components/three/ThreeScene.vue`, `src/components/three/types.ts` |
 | 3D playground | `src/widgets/ThreePlayground.vue` |

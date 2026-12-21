@@ -42,6 +42,8 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Line chart template (series, axes, hover, zero line) | `src/components/chart/LinePlot.vue` |
 | Bar chart template (grouped/stacked, hover tooltip) | `src/components/chart/BarChart.vue` |
 | Sequence diagram template (actors, lifelines, replies) | `src/components/diagram/SequenceDiagram.vue` |
+| Formula renderer (KaTeX) and derivation list | `src/components/math/Formula.vue`, `src/components/math/Derivation.vue` |
+| Trimmed KaTeX CSS (woff2 only) + refresh script | `src/assets/katex.css`, `scripts/trim-katex-css.mjs` |
 | Function plot widget (editable LaTeX/plain math) | `src/widgets/FunctionPlot.vue` + `src/lib/math/expression.ts` |
 | Compound-interest calculator | `src/widgets/CompoundInterest.vue` |
 | 3D scene template (lights, camera, orbit controls) | `src/components/three/ThreeScene.vue` + `src/components/three/types.ts` |
@@ -56,7 +58,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Showcase shell and layout | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
 | Single-file export script | `scripts/export-widget.mjs` |
 
-Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
+Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
 
 ## Build a new widget
 
@@ -71,6 +73,7 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `BarCh
 ## Templates at a glance
 
 - **`LinePlot`** — series chart: `series` (`name`, `color`, `points`), `xDomain`, `yDomain`, `includeZero`, `height`, `formatX`, `formatY`, hover. Uses `ResizeObserver`; verify narrow layouts by loading fresh at 360 px.
+- **`Formula` / `Derivation`** — KaTeX typesetting. `Formula`: `tex`, `inline`, `align` (`'center' | 'left'`); `Derivation`: `steps` (`{ tex, note? }`), `active`, `start`, `label`. Import `@/assets/katex.css` (woff2-only, ~736 kB export including fonts); rerun `node scripts/trim-katex-css.mjs` after upgrading `katex`. Demo: `MathDemo.vue` (geometric series).
 - **`BarChart`** — categorical bars: `categories`, `series` (`name`, `color`, `values`), `stacked`, `height`, `yDomain`, `includeZero`, `formatY`, `formatValue`, `showLegend`, `showValues`, `hover`, `label`. Handles negative values, wraps category labels, hover column highlight + tooltip, only outer stacked corners rounded. Copy `BarChartDemo.vue` for a grouped/stacked toggle.
 - **`SequenceDiagram`** — ordered interactions between actors: `actors` (`id`, `label`, `subtitle`, `color`), `messages` (`from`, `to`, `label`, `detail`, `kind: 'call' | 'reply'`, `dashed`, `color`), `rowGap`, `label`. Auto layout and height, label wrapping, self-message loops, request/reply legend belongs in the widget (see `SequenceDemo.vue`).
 - **`FunctionPlot`** — wraps `LinePlot` + `expression.ts`; accepts LaTeX like `\sin(x)`, `\int_{0}^{x} \sin(t)\,dt`, `\mathrm{Si}(x)`, constants like `\pi`. Editable inputs by default; fixed embedding via `editable=false`, `showHeader=false` and `curves`/`xMin`/`xMax`/`height`.

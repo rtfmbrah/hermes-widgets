@@ -51,6 +51,7 @@ If unsure, give the short text answer and offer the visual as a next step.
 | Own data series, trends, comparison of measured data | `LinePlot.vue` | Define `series`, `xDomain`, `yDomain`, formatting yourself |
 | Categorical comparison, part-to-whole, grouped/stacked bars | `BarChart.vue` | `BarChartDemo.vue`; categories + series, grouped or stacked, hover tooltip |
 | Request/response flow, service calls, protocol between actors | `SequenceDiagram.vue` | `SequenceDemo.vue`; actors + typed call/reply messages, auto layout and wrapping |
+| Equation, formula, derivation, algebra/calculus steps | `Formula.vue` / `Derivation.vue` | `MathDemo.vue`; `Formula` for one typeset equation, `Derivation` for numbered steps with notes; prefer chat Markdown math for a single short inline formula |
 | Compound interest, growth, rates and contributions | `CompoundInterest.vue` | Editable inputs + `LinePlot`; adapt for similar what-if calculators |
 | 3D object/model viewer, free inspect, rotate and zoom | `ThreePlayground.vue` or `ThreeScene.vue` with `controls="orbit"` | Default free OrbitControls; no `rotate-limit` |
 | Step-by-step "how X works" with ordered phases, ideally 3D | `StepStage.vue` + `ThreeScene.vue` | Copy `ExplainerDemo.vue` or `HandshakeDemo.vue`; limited orbit, full-width timeline |

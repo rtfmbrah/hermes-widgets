@@ -73,6 +73,18 @@ interface SequenceMessage {
 
 Props: `actors`, `messages`, `rowGap` (`10`), `label` (`'Sequence diagram'`). Height is computed from wrapped labels and rows; host width comes from a `ResizeObserver`. `kind: 'reply'` (or `dashed: true`) draws a dashed muted arrow; calls are solid accent. `from === to` draws a self-message loop. Labels and details wrap to the space between lifelines; details render below the arrow. Keep actor labels short and place the optional Request/Reply legend in the widget, as in `src/widgets/SequenceDemo.vue`.
 
+## Formula (`src/components/math/Formula.vue`)
+
+Props: `tex` (required), `inline` (`false`; true for math inside a sentence), `align` (`'center' | 'left'`). Renders via KaTeX with `throwOnError: false` (invalid TeX shows KaTeX's English error output instead of crashing) and `strict: 'ignore'`. The component imports `src/assets/katex.css`, a woff2-only trimmed copy of KaTeX's stylesheet; regenerate it with `node scripts/trim-katex-css.mjs` after upgrading `katex`. Display formulas scroll horizontally only as a safety valve for very long equations and hide their scrollbar; keep demo formulas compact so nothing clips at 360 px.
+
+## Derivation (`src/components/math/Derivation.vue`)
+
+```ts
+interface DerivationStep { tex: string; note?: string }
+```
+
+Props: `steps` (required), `active` (`number | null`, default `null`), `start` (`1`), `label` (`'Mathematical derivation'`). Renders ordered rows with a step badge, a left-aligned `Formula`, and a muted note below. Set `active` to highlight one step with an accent border/background for step-through demos; otherwise all steps look equal. See `src/widgets/MathDemo.vue` (geometric series) for a full widget with an inline `r \neq 1` badge.
+
 ## FunctionPlot (`src/widgets/FunctionPlot.vue`)
 
 Props: `curves?: Array<{ expr: string; color?: string; name?: string }>`, `xMin?: string`, `xMax?: string`, `editable?: boolean` (default `true`), `showHeader?: boolean` (default `true`), `height?: number` (default `210`).

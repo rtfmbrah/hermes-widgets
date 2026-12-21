@@ -6,6 +6,7 @@ import ExplainerDemo from './ExplainerDemo.vue'
 import FunctionPlot from './FunctionPlot.vue'
 import HandshakeDemo from './HandshakeDemo.vue'
 import HexPortsDiagram from './HexPortsDiagram.vue'
+import MathDemo from './MathDemo.vue'
 import ModularDeployment from './ModularDeployment.vue'
 import SequenceDemo from './SequenceDemo.vue'
 import SvgSketch from './SvgSketch.vue'
@@ -54,6 +55,12 @@ export const widgets: WidgetEntry[] = [
     title: 'Sequence Diagram',
     lead: 'Actors, lifelines and typed messages',
     component: SequenceDemo,
+  },
+  {
+    slug: 'math-demo',
+    title: 'Math Derivation',
+    lead: 'Typeset formulas and stepped derivations',
+    component: MathDemo,
   },
   {
     slug: 'three-playground',
