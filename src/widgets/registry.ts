@@ -2,6 +2,7 @@ import type { Component } from 'vue'
 import BarChartDemo from './BarChartDemo.vue'
 import ScatterDemo from './ScatterDemo.vue'
 import HeatmapDemo from './HeatmapDemo.vue'
+import SparklineDemo from './SparklineDemo.vue'
 import CompoundInterest from './CompoundInterest.vue'
 import EmbedDemos from './EmbedDemos.vue'
 import ExplainerDemo from './ExplainerDemo.vue'
@@ -62,6 +63,12 @@ export const widgets: WidgetEntry[] = [
     title: 'Heatmap',
     lead: 'Weekday and hour grid with hover readout',
     component: HeatmapDemo,
+  },
+  {
+    slug: 'sparkline-demo',
+    title: 'KPI Cards',
+    lead: 'Metric cards with sparklines and deltas',
+    component: SparklineDemo,
   },
   {
     slug: 'compound-interest',

@@ -2,6 +2,10 @@
 
 Use these blocks directly or copy the closest widget. All components live under `src/components/`; all colors use the semantic `--h-*` tokens defined on `.hw-scope` in `src/assets/index.css`.
 
+## Sparkline & KpiCard (`src/components/chart/Sparkline.vue`, `src/components/chart/KpiCard.vue`)
+
+`Sparkline` props: `points`, `color`, `height` (`44`), `area` (`true`), `smooth` (`true`; Catmull-Rom cubic with clamped control points), `showLast` (`true`), `strokeWidth` (`1.7`), `label`. Responsive via `ResizeObserver`, gradient area fill, guarded against flat/single/empty series. `KpiCard` props: `label`, `value`, `unit?`, `delta?`, `deltaTone` (`good`/`bad`/`neutral`), `hint?`, `color?`; slot for the sparkline. Demo: `src/widgets/SparklineDemo.vue` (CPU load, memory, p95 latency; 3 columns ≥560 px container, 2 columns ≥320 px with the third card spanning both; ~232 px desktop, ~404 px mobile; export ~125 kB).
+
 ## Heatmap (`src/components/chart/Heatmap.vue`)
 
 Types in `src/components/chart/heatmap.ts`: `HeatmapCell` (`row`, `col`, `value`, optional `label`). Props: `cells`, `rowLabels`, `colLabels`, `min` / `max`, `showValues`, `showLegend`, `unit`, `color`, `maxCellSize` (`36`), `cellGap` (`2`), `formatValue`, `label`. Responsive via `ResizeObserver`; square rounded cells with a single-hue opacity ramp (`0.18 + 0.82 * t`), capped cell size and centered grid, optional in-cell values, hover outline and tooltip with row/col/value, HTML Less/More legend. Demo: `src/widgets/HeatmapDemo.vue` (7 days × 12 hours synthetic CPU load, `%` unit; ~398 px desktop, ~306 px mobile; export ~126 kB).

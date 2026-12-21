@@ -59,7 +59,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Showcase shell and layout | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
 | Single-file export script | `scripts/export-widget.mjs` |
 
-Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `ScatterDemo`, `HeatmapDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
+Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
 
 ## Build a new widget
 
@@ -74,6 +74,7 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathD
 ## Templates at a glance
 
 - **`LinePlot`** — series chart: `series` (`name`, `color`, `points`), `xDomain`, `yDomain`, `includeZero`, `height`, `formatX`, `formatY`, hover. Uses `ResizeObserver`; verify narrow layouts by loading fresh at 360 px.
+- **`Sparkline` / `KpiCard`** — responsive mini trend line (`points`, `color`, `height`, `area`, `smooth`, `showLast`, `strokeWidth`, `label`) and metric card wrapper (`label`, `value`, `unit`, `delta`, `deltaTone`, `hint`, `color`, slot). Demo: `SparklineDemo.vue` (CPU/memory/latency cards, slug `sparkline-demo`).
 - **`Heatmap`** — responsive SVG matrix heatmap: `cells` (`HeatmapCell`), `rowLabels`, `colLabels`, `min`/`max`, `showValues`, `showLegend`, `unit`, `color`, `maxCellSize`, `cellGap`, `formatValue`, `label`. Single-hue ramp, hover tooltip, HTML legend. Demo: `HeatmapDemo.vue` (weekly CPU load, slug `heatmap-demo`).
 - **`ScatterPlot`** — responsive SVG scatter: `points` (`x`, `y`, `label?`, `group?`, `size?`, `color?`), `groups`, domains, `xLabel`/`yLabel`, `height`, `showLegend`, `trendline`, `hover`, `label`. Group palette, least-squares fit, nearest-point tooltip, auto domains/ticks. Demo: `ScatterDemo.vue` (kerb weight vs. fuel consumption, slug `scatter-demo`).
 - **`TimingDiagram`** — responsive SVG digital timing diagram: `signals` (`TimingSignal` with bit/or bus segments), `duration`, `ticks`, `markers`, `formatTime`, `label`. Square-wave bits, hexagonal bus cells with labels, auto-hiding narrow labels, axis and dashed guides. Demo: `TimingDemo.vue` (SPI Mode 0, CS_N/SCLK/MOSI/MISO, slug `timing-demo`).
