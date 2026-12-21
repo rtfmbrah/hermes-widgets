@@ -7,6 +7,7 @@ import FunctionPlot from './FunctionPlot.vue'
 import HandshakeDemo from './HandshakeDemo.vue'
 import HexPortsDiagram from './HexPortsDiagram.vue'
 import MathDemo from './MathDemo.vue'
+import MatrixDemo from './MatrixDemo.vue'
 import ModularDeployment from './ModularDeployment.vue'
 import SequenceDemo from './SequenceDemo.vue'
 import SvgSketch from './SvgSketch.vue'
@@ -61,6 +62,12 @@ export const widgets: WidgetEntry[] = [
     title: 'Math Derivation',
     lead: 'Typeset formulas and stepped derivations',
     component: MathDemo,
+  },
+  {
+    slug: 'matrix-demo',
+    title: 'Matrix Transform',
+    lead: 'Interactive 2×2 linear transformation on the unit grid',
+    component: MatrixDemo,
   },
   {
     slug: 'three-playground',

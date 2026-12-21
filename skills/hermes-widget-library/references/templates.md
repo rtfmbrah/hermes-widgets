@@ -85,6 +85,10 @@ interface DerivationStep { tex: string; note?: string }
 
 Props: `steps` (required), `active` (`number | null`, default `null`), `start` (`1`), `label` (`'Mathematical derivation'`), `reveal` (number of visible steps; unset = all). Renders ordered rows with a step badge, a left-aligned `Formula`, and a muted note below. Set `active` to highlight one step with an accent border/background; set `reveal` to animate steps in one at a time (rows keep their space, fading/sliding in over 0.32 s so the widget height never jumps). See `src/widgets/MathDemo.vue` (animated geometric series with autoplay, prev/next, pause and replay) for a full widget with an inline `r \neq 1` badge.
 
+## MatrixTransform (`src/components/math/MatrixTransform.vue`)
+
+Props: `matrix` (required, `[a, b, c, d]` row-major: `[[a, b], [c, d]]`), `range` (`3`, half-width of the plotted grid in units), `label` (accessible description). Draws a responsive SVG with the original grid, the mapped integer grid, the original unit square (dashed) and its image (filled), the transformed basis vectors `e₁′` (accent) and `e₂′` (green), and colours the image square by determinant sign: accent > 0, amber < 0, red ≈ 0. Pair with `Slider` controls in a widget; `src/widgets/MatrixDemo.vue` shows the 2×2 slider grid, live KaTeX matrix readout and determinant badge. Keep the plot around 220–230 px wide and use a container-query breakpoint to stack controls below 560 px.
+
 ## FunctionPlot (`src/widgets/FunctionPlot.vue`)
 
 Props: `curves?: Array<{ expr: string; color?: string; name?: string }>`, `xMin?: string`, `xMax?: string`, `editable?: boolean` (default `true`), `showHeader?: boolean` (default `true`), `height?: number` (default `210`).
