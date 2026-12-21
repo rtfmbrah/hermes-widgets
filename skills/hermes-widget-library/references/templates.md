@@ -83,7 +83,7 @@ Props: `tex` (required), `inline` (`false`; true for math inside a sentence), `a
 interface DerivationStep { tex: string; note?: string }
 ```
 
-Props: `steps` (required), `active` (`number | null`, default `null`), `start` (`1`), `label` (`'Mathematical derivation'`). Renders ordered rows with a step badge, a left-aligned `Formula`, and a muted note below. Set `active` to highlight one step with an accent border/background for step-through demos; otherwise all steps look equal. See `src/widgets/MathDemo.vue` (geometric series) for a full widget with an inline `r \neq 1` badge.
+Props: `steps` (required), `active` (`number | null`, default `null`), `start` (`1`), `label` (`'Mathematical derivation'`), `reveal` (number of visible steps; unset = all). Renders ordered rows with a step badge, a left-aligned `Formula`, and a muted note below. Set `active` to highlight one step with an accent border/background; set `reveal` to animate steps in one at a time (rows keep their space, fading/sliding in over 0.32 s so the widget height never jumps). See `src/widgets/MathDemo.vue` (animated geometric series with autoplay, prev/next, pause and replay) for a full widget with an inline `r \neq 1` badge.
 
 ## FunctionPlot (`src/widgets/FunctionPlot.vue`)
 

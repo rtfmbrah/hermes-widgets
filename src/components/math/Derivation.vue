@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import Formula from './Formula.vue'
 
 interface DerivationStep {
@@ -6,16 +7,19 @@ interface DerivationStep {
   note?: string
 }
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   steps: DerivationStep[]
   active?: number | null
   start?: number
   label?: string
+  reveal?: number
 }>(), {
   active: null,
   start: 1,
   label: 'Mathematical derivation',
 })
+
+const cutoff = computed(() => props.reveal ?? props.steps.length)
 </script>
 
 <template>
@@ -23,8 +27,12 @@ withDefaults(defineProps<{
     <li
       v-for="(step, index) in steps"
       :key="index"
-      class="flex gap-2.5 border-b border-border/60 px-2 py-2 last:border-b-0"
-      :class="active === index ? 'rounded-md' : ''"
+      class="derivation-row flex gap-2.5 border-b border-border/60 px-2 py-2 last:border-b-0"
+      :class="[
+        index < cutoff ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-1 opacity-0',
+        active === index ? 'rounded-md' : '',
+      ]"
+      :aria-hidden="index >= cutoff"
       :style="active === index
         ? {
           borderColor: 'color-mix(in srgb, var(--h-acc) 40%, transparent)',
@@ -52,3 +60,9 @@ withDefaults(defineProps<{
     </li>
   </ol>
 </template>
+
+<style scoped>
+.derivation-row {
+  transition: opacity 0.32s ease, transform 0.32s ease;
+}
+</style>
