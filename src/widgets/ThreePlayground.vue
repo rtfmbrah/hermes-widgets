@@ -1,0 +1,147 @@
+<script setup lang="ts">
+import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import * as THREE from 'three'
+import ThreeScene from '@/components/three/ThreeScene.vue'
+import type { ThreeApi } from '@/components/three/types'
+import { Slider } from '@/components/ui/slider'
+import { Switch } from '@/components/ui/switch'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+
+type Shape = 'knot' | 'box' | 'sphere'
+
+const shape = ref<Shape>('knot')
+const speed = ref(1)
+const wireframe = ref(false)
+const api = shallowRef<ThreeApi | null>(null)
+
+let mesh: THREE.Mesh | null = null
+let stopFrame: (() => void) | null = null
+
+function resolveCssColor(el: HTMLElement, variable: string, fallback: string): string {
+  const raw = getComputedStyle(el).getPropertyValue(variable).trim() || fallback
+  const ctx = document.createElement('canvas').getContext('2d')
+  if (!ctx) return fallback
+  ctx.fillStyle = '#000000'
+  ctx.fillStyle = raw
+  const normalized = ctx.fillStyle
+  if (typeof normalized === 'string' && normalized !== '#000000') return normalized
+  return raw.startsWith('#') ? raw : fallback
+}
+
+function geometryFor(value: Shape): THREE.BufferGeometry {
+  if (value === 'box') return new THREE.BoxGeometry(1.5, 1.5, 1.5)
+  if (value === 'sphere') return new THREE.SphereGeometry(1.05, 48, 32)
+  return new THREE.TorusKnotGeometry(0.85, 0.27, 180, 28)
+}
+
+function build() {
+  const current = api.value
+  if (!current) return
+  if (mesh) {
+    current.scene.remove(mesh)
+    mesh.geometry.dispose()
+    ;(mesh.material as THREE.Material).dispose()
+  }
+  const accent = resolveCssColor(current.element, '--h-acc', '#5b7cfa')
+  const material = new THREE.MeshStandardMaterial({
+    color: accent,
+    metalness: 0.35,
+    roughness: 0.3,
+    wireframe: wireframe.value,
+  })
+  mesh = new THREE.Mesh(geometryFor(shape.value), material)
+  current.scene.add(mesh)
+}
+
+function onReady(ready: ThreeApi) {
+  api.value = ready
+  build()
+  stopFrame = ready.onFrame(({ dt }) => {
+    if (mesh) mesh.rotation.y += dt * 0.4 * speed.value
+  })
+}
+
+function setShape(value: unknown) {
+  if (value === 'knot' || value === 'box' || value === 'sphere') shape.value = value
+}
+
+function setSpeed(values: number[] | undefined) {
+  speed.value = values?.[0] ?? speed.value
+}
+
+function setWireframe(value: boolean) {
+  wireframe.value = value
+}
+
+watch([shape, wireframe], build)
+
+onBeforeUnmount(() => {
+  stopFrame?.()
+  stopFrame = null
+})
+</script>
+
+<template>
+  <div class="hw-scope @container p-4 pb-3">
+    <h2 class="text-[15px] font-semibold">
+      3D-Ansicht: Three.js-Vorlage
+    </h2>
+    <p class="mt-0.5 text-xs text-muted-foreground">
+      Renderer, Kamera, Licht und Orbit-Steuerung kommen vom Template – Szene und Controls stecken im Widget.
+    </p>
+
+    <div class="mt-2.5">
+      <ThreeScene :height="230" :camera-position="[2.6, 2.0, 3.8]" controls="orbit" @ready="onReady">
+        <template #overlay>
+          <span class="rounded-md border border-border bg-card px-1.5 py-0.5 text-[10.5px] text-muted-foreground">Ziehen: drehen · Rad: zoomen</span>
+        </template>
+      </ThreeScene>
+    </div>
+
+    <div class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <ToggleGroup
+        type="single"
+        :model-value="shape"
+        variant="outline"
+        size="sm"
+        aria-label="Form"
+        @update:model-value="setShape"
+      >
+        <ToggleGroupItem value="knot">
+          Knoten
+        </ToggleGroupItem>
+        <ToggleGroupItem value="box">
+          Würfel
+        </ToggleGroupItem>
+        <ToggleGroupItem value="sphere">
+          Kugel
+        </ToggleGroupItem>
+      </ToggleGroup>
+
+      <div class="flex min-w-[150px] flex-1 items-center gap-2">
+        <span class="text-[11px] text-muted-foreground">Tempo</span>
+        <Slider
+          class="flex-1"
+          :model-value="[speed]"
+          :min="0"
+          :max="3"
+          :step="0.1"
+          aria-label="Tempo"
+          @update:model-value="setSpeed"
+        />
+        <span class="w-6 text-right font-mono text-[11px] tabular-nums">{{ speed.toFixed(1) }}</span>
+      </div>
+
+      <label class="flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
+        <Switch :model-value="wireframe" size="sm" @update:model-value="setWireframe" />
+        Drahtgitter
+      </label>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+:deep([data-slot="switch-thumb"]) {
+  background: var(--h-panel);
+}
+</style>

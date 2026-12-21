@@ -21,6 +21,17 @@ URL-Parameter des Showcase: `?theme=dark&width=360&widget=modular-deployment`.
 - `src/assets/index.css` – Theme-Bridge und Basis-Styles für Showcase und Export.
 - `scripts/export-widget.mjs` – baut ein Widget per `vite-plugin-singlefile` zu einer eigenständigen HTML-Datei.
 
+## Bausteine (Templates)
+
+Neue Widgets setzen auf diesen Bausteinen auf statt Grafik/3D/Mathe je Widget neu zu bauen:
+
+- `src/components/chart/LinePlot.vue` – SVG-Liniengraph. Props: `series` (`{ name, color, points, area?, dashed?, width? }`), `xDomain`, `yDomain`, `includeZero`, `height`, `xTicks`, `yTicks`, `formatX`, `formatY`, `formatHoverX`, `formatHoverY`, `showLegend`, `hover`, `areaBase`. Runde Tick-Schritte, Hover-Tooltip, ResizeObserver + `resize`-Listener.
+- `src/components/three/ThreeScene.vue` – three.js-Host. Props: `height`, `cameraPosition`, `fov`, `controls: 'orbit' | 'none'`, `lights`, `autoRotate`, `background`. Event `ready(api)` liefert `{ scene, camera, renderer, controls, onFrame(cb), invalidate(), setAutoRotate(on), dispose() }`. Szene und Controls gehören ins Widget: `controls="none"` für eigene Steuerung (Slider, Pointer), `'orbit'` für Drag/Zoom-Viewer. Beliebig erweiterbar auf Spiele, Modell-Viewer, Daten-Visualisierung.
+- `src/lib/math/expression.ts` – `compileExpression(text)` parst Mathe-Text und LaTeX (`\frac{}{}`, `\sqrt{}`, `\sin`, `^`, `\cdot`, `\left(…)` …) zu `{ ok, evaluate(x), error }`.
+- `src/lib/format.ts` – `formatNumber`, `formatEuro`, `formatCompact` (de-DE).
+
+Beispiel-Widgets, die die Bausteine benutzen: `FunctionPlot.vue`, `CompoundInterest.vue`, `ThreePlayground.vue`.
+
 ## Regeln für Widgets
 
 - Root-Element ist `<div class="hw-scope @container p-4 pb-3">`.

@@ -1,6 +1,9 @@
 import type { Component } from 'vue'
+import CompoundInterest from './CompoundInterest.vue'
+import FunctionPlot from './FunctionPlot.vue'
 import HexPortsDiagram from './HexPortsDiagram.vue'
 import ModularDeployment from './ModularDeployment.vue'
+import ThreePlayground from './ThreePlayground.vue'
 
 export interface WidgetEntry {
   slug: string
@@ -21,5 +24,23 @@ export const widgets: WidgetEntry[] = [
     title: 'Modular → Microservice',
     lead: 'Gleicher Core, nur der Adapter tauscht',
     component: ModularDeployment,
+  },
+  {
+    slug: 'function-plot',
+    title: 'Funktionsgraph',
+    lead: 'Beliebige Funktionen, auch in LaTeX-Notation',
+    component: FunctionPlot,
+  },
+  {
+    slug: 'compound-interest',
+    title: 'Zinseszins',
+    lead: 'Startkapital, Sparrate, Zins und Laufzeit',
+    component: CompoundInterest,
+  },
+  {
+    slug: 'three-playground',
+    title: '3D-Ansicht (Three.js)',
+    lead: 'Vorlage: Szene frei, Controls vom Template',
+    component: ThreePlayground,
   },
 ]
