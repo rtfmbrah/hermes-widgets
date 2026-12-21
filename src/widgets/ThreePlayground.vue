@@ -105,7 +105,7 @@ onBeforeUnmount(() => {
       3D View: Three.js Template
     </h2>
     <p v-if="showHeader" class="mt-0.5 text-xs text-muted-foreground">
-      Renderer, camera, lights and limited orbit controls come from the template — scene and controls live in the widget.
+      Renderer, camera, lights and orbit controls come from the template — scene and controls live in the widget.
     </p>
 
     <div class="mt-2.5">
@@ -113,10 +113,6 @@ onBeforeUnmount(() => {
         :height="height"
         :camera-position="[2.6, 2.0, 3.8]"
         controls="orbit"
-        :rotate-limit="0.55"
-        :pitch-limit="0.3"
-        :zoom-min="3.4"
-        :zoom-max="6.8"
         @ready="onReady"
       >
         <template v-if="showHint" #overlay>
