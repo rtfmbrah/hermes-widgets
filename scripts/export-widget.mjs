@@ -38,7 +38,7 @@ for (const raw of names) {
   fs.mkdirSync(tmp, { recursive: true })
 
   fs.writeFileSync(path.join(tmp, 'index.html'), `<!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

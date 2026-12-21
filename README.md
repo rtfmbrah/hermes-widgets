@@ -53,6 +53,7 @@ Example widgets using these blocks: `FunctionPlot.vue`, `CompoundInterest.vue`, 
 - Colors only via semantic tokens (`text-foreground`, `text-muted-foreground`, `text-primary`, `border-border`, `bg-card`). They run through the `--h-*` aliases in `.hw-scope`, which read the variables injected by the Hermes frame (`--foreground`, `--muted-foreground`, `--accent`, `--border`, `--card`). Never define those names on `:root` yourself.
 - Responsive via container queries (`@min-[620px]:...`), not viewport breakpoints: in the showcase the frame is a container inside a wide window.
 - Animate only `opacity`/`transform` (no height animations; the frame docks to content height). Avoid `mode="out-in"` transitions for text: a keyed span with a CSS animation (`class="swap"`) is robust against dropped rAF frames. `prefers-reduced-motion` is covered globally.
+- Base CSS keeps `html, body { margin: 0; padding: 0; overflow: hidden; }` so the preview iframe cannot pick up a stray scrollbar from subpixel rounding.
 - No external resources (fonts, CDNs, images). System fonts, everything inline.
 - Target size: aim for ≤ 380 px total height at desktop chat width, under 700 px on mobile, no horizontal overflow. (`StepStage` explainers at `aspect="680 / 210"` measure ~373 px total at 928 px width.)
 - Code and UI copy are English: identifiers, comments, error messages, docs, aria labels and visible text.

@@ -1,0 +1,74 @@
+# AGENTS.md
+
+Repository guide for coding agents working on Hermes Widget Library.
+
+## Start here
+
+1. Read `skills/widget-router/SKILL.md` before turning a user request into a visual. It decides whether plain text or a widget is appropriate and routes the request to the right template/component.
+2. Read `skills/hermes-widget-library/SKILL.md` before implementing. It contains the workflow, the "where to change what" map, template summaries, rules and pitfalls.
+3. Use `skills/hermes-widget-library/references/templates.md` for props and tuning points, and `references/explainers.md` for WebGL explainers built on `StepStage` + `ThreeScene`.
+
+Keep these skills and references in sync when adding a template, changing public props, changing the height/orbit rules or adding a demo.
+
+## Project
+
+Vue 3 + Vite + Tailwind CSS v4 + shadcn-vue (reka-nova) + three.js. The dev showcase runs in the browser; each widget in `src/widgets/*.vue` is registered in `src/widgets/registry.ts` and exported by `scripts/export-widget.mjs` as one standalone HTML file into `dist/widgets/<slug>.html` using `vite-plugin-singlefile`. That HTML is what Hermes shows inline in chat.
+
+## Commands
+
+```bash
+pnpm install
+pnpm dev                    # showcase at http://localhost:5173
+pnpm typecheck              # vue-tsc
+pnpm export                 # export all widgets
+pnpm export HandshakeDemo   # export one widget by component name
+```
+
+Showcase URL parameters: `?theme=dark&width=360&widget=handshake-demo`.
+
+If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-tsc`), rerun it once before investigating.
+
+## Repository map
+
+| Area | Files |
+|---|---|
+| Widgets | `src/widgets/*.vue`, registered in `src/widgets/registry.ts` |
+| Chart template | `src/components/chart/LinePlot.vue` |
+| Function plot + math parser | `src/widgets/FunctionPlot.vue`, `src/lib/math/expression.ts` |
+| Finance/what-if example | `src/widgets/CompoundInterest.vue` |
+| 3D template | `src/components/three/ThreeScene.vue`, `src/components/three/types.ts` |
+| 3D playground | `src/widgets/ThreePlayground.vue` |
+| Step timeline template | `src/components/scrolly/StepStage.vue` |
+| WebGL explainers | `src/widgets/ExplainerDemo.vue`, `src/widgets/HandshakeDemo.vue` |
+| SVG canvas + sketches | `src/components/svg/SvgStage.vue`, `src/widgets/SvgSketch.vue`, `HexPortsDiagram.vue`, `ModularDeployment.vue` |
+| Fixed embeds | `src/widgets/EmbedDemos.vue` |
+| Theme tokens/base CSS | `src/assets/index.css` |
+| Showcase shell | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
+| Single-file export | `scripts/export-widget.mjs` |
+| Agent skills | `skills/widget-router/`, `skills/hermes-widget-library/` |
+
+## Non-negotiables
+
+- **English only** in code, comments, error messages, README, aria labels and every visible UI string. Keep chat replies in the user's language.
+- **Root wrapper:** `<div class="hw-scope @container p-4 pb-3">`. Style with semantic tokens (`text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, etc.); never redeclare the frame-injected `--foreground`, `--muted-foreground`, `--accent`, `--border` or `--card` variables.
+- **Self-contained:** no external fonts, CDNs, scripts or remote images. Everything inline.
+- **Responsive via container queries** (`@min-[620px]:...`), not viewport breakpoints. Avoid shadcn-vue portaled components (Select, Tooltip, Popover) inside widgets — they leave `.hw-scope` and lose theme variables.
+- **Compact:** aim for ≤ 380 px total height at desktop chat width (explainers use `StepStage` `aspect="680 / 210"`, ~373 px total at 928 px width), no horizontal overflow at 360 px, no internal scroll containers. Keep `html, body { overflow: hidden; }` in `src/assets/index.css` so the preview iframe cannot pick up a stray scrollbar.
+- **Motion:** animate only `opacity` and `transform`; no height animations. Avoid `<Transition mode="out-in">` for text; use keyed elements with CSS animations. Never put a CSS transition on `.sv-thumb`'s `left`; only `scale` animates on hover.
+- **3D controls:** `ThreeScene` defaults to free OrbitControls. Pass `rotate-limit`, `pitch-limit`, `zoom-min`, `zoom-max` only in explainer demos (`ExplainerDemo`, `HandshakeDemo`), never in `ThreePlayground` or `EmbedDemos`.
+- **Comments:** keep code comment-free except short end-of-line notes for magic numbers.
+- **Keep `src/assets/index.css` sources intact:** `@source "../widgets"`, `@source "../showcase"`, `@source "../components"`. After `pnpm dlx shadcn-vue add ...`, strip any injected Google Fonts import and re-check those `@source` lines; exports must not contain `fonts.googleapis`.
+
+## Definition of done for a widget
+
+- [ ] Router decision made (`skills/widget-router`): widget is justified and uses the simplest fitting template.
+- [ ] Widget file + `registry.ts` entry created; slug matches the kebab-case export filename.
+- [ ] `pnpm typecheck` and `pnpm export <PascalName>` both exit 0; `dist/widgets/<slug>.html` exists.
+- [ ] Headless browser check at 960 px and 360 px: no horizontal overflow, no scrollbar, height within budget.
+- [ ] Screenshots checked with vision (text legible, no overlaps/clipping, all English).
+- [ ] Exported HTML copied to the Hermes widgets directory and attached to the reply with `::preview{file="<absolute path>.html"}` on its own line.
+- [ ] Skills/references updated if a template, prop, rule or example changed.
+
+## Publishing notes
+
+`pnpm export` writes `dist/widgets/<slug>.html`. The Hermes chat preview loads that standalone file from the widgets directory (`~/.hermes/widgets/` on the Hermes host); the reply directive must use the absolute path. When working from another machine, copy changed source files to the peecee checkout, run typecheck/export there, then copy the exported HTML into the Hermes widgets directory.
