@@ -35,7 +35,7 @@ New widgets build on these templates instead of re-implementing charts, 3D or ma
 - `compileExpression` additionally supports `si(x)` / `\mathrm{Si}(x)` and integrals with a variable upper bound such as `\int_{0}^{x} \frac{\sin(t)}{t}\,dt`.
 - `ThreeScene` exposes `scene`, `camera` and `renderer` through `ready(api)`: custom lights, meshes and textures (e.g. procedurally drawn `THREE.CanvasTexture` or embedded data URIs) belong in the widget; the template only supplies the stage, lights and camera controls.
 
-Example widgets using these blocks: `FunctionPlot.vue`, `CompoundInterest.vue`, `ThreePlayground.vue`, `SvgSketch.vue`, `EmbedDemos.vue`, `ExplainerDemo.vue` (WebGL explainer built on `ThreeScene` + `StepStage`).
+Example widgets using these blocks: `FunctionPlot.vue`, `CompoundInterest.vue`, `ThreePlayground.vue`, `SvgSketch.vue`, `EmbedDemos.vue`, `ExplainerDemo.vue` (monolith to microservices) and `HandshakeDemo.vue` (TCP handshake with animated packets), both WebGL explainers built on `ThreeScene` + `StepStage`.
 
 ## Widget rules
 

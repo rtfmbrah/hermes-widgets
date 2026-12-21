@@ -3,6 +3,7 @@ import CompoundInterest from './CompoundInterest.vue'
 import EmbedDemos from './EmbedDemos.vue'
 import ExplainerDemo from './ExplainerDemo.vue'
 import FunctionPlot from './FunctionPlot.vue'
+import HandshakeDemo from './HandshakeDemo.vue'
 import HexPortsDiagram from './HexPortsDiagram.vue'
 import ModularDeployment from './ModularDeployment.vue'
 import SvgSketch from './SvgSketch.vue'
@@ -63,5 +64,11 @@ export const widgets: WidgetEntry[] = [
     title: 'Animated Explainer',
     lead: 'Step-driven WebGL explainer scene',
     component: ExplainerDemo,
+  },
+  {
+    slug: 'handshake-demo',
+    title: 'TCP Handshake',
+    lead: 'Three-way handshake as a 3D explainer',
+    component: HandshakeDemo,
   },
 ]

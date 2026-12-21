@@ -256,7 +256,7 @@ defineExpose({ goTo, next, prev, play, pause, toggle, seek: applyFraction })
         />
         <span
           class="sv-thumb pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#7c6cf0] bg-card shadow-sm"
-          :style="{ left: `clamp(6px, ${totalProgress * 100}%, calc(100% - 6px))` }"
+          :style="{ left: `${totalProgress * 100}%` }"
         />
       </div>
 
@@ -343,7 +343,7 @@ defineExpose({ goTo, next, prev, play, pause, toggle, seek: applyFraction })
   transition: none;
 }
 .sv-thumb {
-  transition: left 0.08s linear, scale 0.15s ease;
+  transition: scale 0.15s ease;
 }
 .sv-timeline:hover .sv-thumb {
   scale: 1.15;

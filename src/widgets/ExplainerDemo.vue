@@ -449,7 +449,7 @@ function onReady(ready: ThreeApi) {
 
   stopFrame = ready.onFrame(({ dt, elapsed }) => {
     const visibleWidth = 2 * initialRadius * Math.tan(halfFov) * (ready.camera.aspect || 2)
-    root.scale.setScalar(THREE.MathUtils.clamp(visibleWidth / 6.6, 0.7, 1))
+    root.scale.setScalar(THREE.MathUtils.clamp(visibleWidth / 6.8, 0.7, 1.25))
     const step = currentStep.value
     if (step !== wasStep) {
       if (step >= 1 && wasStep <= 0) revealAt = elapsed
@@ -531,7 +531,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="hw-scope @container p-4 pb-3">
-    <StepStage :steps="steps" aspect="680 / 250" :aria-label="labels.join('. ')" @change="onStep">
+    <StepStage :steps="steps" aspect="680 / 210" :aria-label="labels.join('. ')" @change="onStep">
       <div class="relative h-full w-full">
         <ThreeScene
           bare
