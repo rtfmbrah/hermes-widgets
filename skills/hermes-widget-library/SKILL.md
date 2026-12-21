@@ -43,6 +43,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Bar chart template (grouped/stacked, hover tooltip) | `src/components/chart/BarChart.vue` |
 | Sequence diagram template (actors, lifelines, replies) | `src/components/diagram/SequenceDiagram.vue` |
 | Timing diagram (digital waveforms, buses) | `src/components/diagram/TimingDiagram.vue`, `timing.ts` |
+| Node-link graph (BFS/DFS/Dijkstra, weighted routes) | `src/components/diagram/NodeGraph.vue`, `graph.ts` |
 | Math templates: formula, derivation, 2×2 matrix, vector field, 3D surface, Taylor approx | `src/components/math/Formula.vue`, `src/components/math/Derivation.vue`, `src/components/math/MatrixTransform.vue`, `src/components/math/VectorField.vue`, `src/components/math/SurfacePlot.vue`, `src/components/math/TaylorApprox.vue` |
 | Trimmed KaTeX CSS (woff2 only) + refresh script | `src/assets/katex.css`, `scripts/trim-katex-css.mjs` |
 | Function plot widget (editable LaTeX/plain math) | `src/widgets/FunctionPlot.vue` + `src/lib/math/expression.ts` |
@@ -59,7 +60,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Showcase shell and layout | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
 | Single-file export script | `scripts/export-widget.mjs` |
 
-Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
+Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `DijkstraDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
 
 ## Build a new widget
 
@@ -77,6 +78,7 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathD
 - **`Sparkline` / `KpiCard`** — responsive mini trend line (`points`, `color`, `height`, `area`, `smooth`, `showLast`, `strokeWidth`, `label`) and metric card wrapper (`label`, `value`, `unit`, `delta`, `deltaTone`, `hint`, `color`, slot). Demo: `SparklineDemo.vue` (CPU/memory/latency cards, slug `sparkline-demo`).
 - **`Heatmap`** — responsive SVG matrix heatmap: `cells` (`HeatmapCell`), `rowLabels`, `colLabels`, `min`/`max`, `showValues`, `showLegend`, `unit`, `color`, `maxCellSize`, `cellGap`, `formatValue`, `label`. Single-hue ramp, hover tooltip, HTML legend. Demo: `HeatmapDemo.vue` (weekly CPU load, slug `heatmap-demo`).
 - **`ScatterPlot`** — responsive SVG scatter: `points` (`x`, `y`, `label?`, `group?`, `size?`, `color?`), `groups`, domains, `xLabel`/`yLabel`, `height`, `showLegend`, `trendline`, `hover`, `label`. Group palette, least-squares fit, nearest-point tooltip, auto domains/ticks. Demo: `ScatterDemo.vue` (kerb weight vs. fuel consumption, slug `scatter-demo`).
+- **`NodeGraph`** — responsive SVG node-link graph with deterministic force/circle/manual layout: `nodes`, `edges`, `directed`, `nodeStates`, `edgeStates`, `nodeBadges`, `layout`, `mirror`, `height`, `label`. Node badges are drawn inside circles under the label; edges support arrows, weight labels, active/chosen/rejected/dimmed states. Demo: `DijkstraDemo.vue` (seven-node Dijkstra in 8 StepStage steps, slug `dijkstra-demo`).
 - **`TimingDiagram`** — responsive SVG digital timing diagram: `signals` (`TimingSignal` with bit/or bus segments), `duration`, `ticks`, `markers`, `formatTime`, `label`. Square-wave bits, hexagonal bus cells with labels, auto-hiding narrow labels, axis and dashed guides. Demo: `TimingDemo.vue` (SPI Mode 0, CS_N/SCLK/MOSI/MISO, slug `timing-demo`).
 - **`TaylorApprox`** — series approximation plot on `LinePlot`: `f`, `terms` (functions of `t = x - center`), `count`, `center`, domains, `height`, `samples`, `targetName`, `approxName`, `showLegend`. Target dashed muted, partial sum solid accent. Demo: `TaylorDemo.vue` (sin x Maclaurin, 1–9 terms, Terms slider, live `P₅(x)` legend name; slug `taylor-demo`).
 - **`SurfacePlot`** — 3D surface on `ThreeScene` with free orbit controls: `f(x, y)`, domains, `resolution`, `heightScale`, `wireframe`, `height`, `cameraPosition`, `showHint`. Blue → accent → amber vertex colours by height; wireframe overlay. Demo: `SurfaceDemo.vue` (ripple/saddle/peak, live KaTeX formula, height slider, wireframe switch).

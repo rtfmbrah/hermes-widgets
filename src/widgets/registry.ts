@@ -17,6 +17,7 @@ import TaylorDemo from './TaylorDemo.vue'
 import ModularDeployment from './ModularDeployment.vue'
 import SequenceDemo from './SequenceDemo.vue'
 import TimingDemo from './TimingDemo.vue'
+import DijkstraDemo from './DijkstraDemo.vue'
 import SvgSketch from './SvgSketch.vue'
 import ThreePlayground from './ThreePlayground.vue'
 
@@ -87,6 +88,12 @@ export const widgets: WidgetEntry[] = [
     title: 'Timing Diagram',
     lead: 'Digital waveforms, buses and clock edges',
     component: TimingDemo,
+  },
+  {
+    slug: 'dijkstra-demo',
+    title: 'Node Graph',
+    lead: 'Dijkstra shortest path with animated steps',
+    component: DijkstraDemo,
   },
   {
     slug: 'math-demo',

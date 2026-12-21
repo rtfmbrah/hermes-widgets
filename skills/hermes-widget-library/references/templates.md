@@ -72,6 +72,10 @@ Colors come from `series[i].color`, otherwise the built-in 5-color palette. For 
 
 Types in `src/components/diagram/timing.ts`: `TimingSignal` (`id?`, `name`, `kind?: 'bit' | 'bus'`, `color?`, `segments`), `TimingSegment` (`from`, `to`, `value?` for bits as `0 | 1 | 'x' | 'z'`, `label?` for bus cells), `TimingMarker` (`t`, `label?`, `color?`). Props: `signals`, `duration` (auto from max segment end), `ticks` (auto nice ticks), `markers`, `formatTime`, `label`. Responsive via `ResizeObserver`; draws left-hand signal names, square-wave bit traces with vertical edges, hexagonal bus cells (labels hidden when a cell is too narrow), a bottom time axis, and optional dashed guides with edge-aware labels. Bit values `'x'`/`'z'` draw at mid-level; gaps between segments hold the previous level. Demo: `src/widgets/TimingDemo.vue` (SPI Mode 0, CS_N + SCLK + MOSI 0xA6 + MISO 0x59, 8 rising-edge markers; ~242 px desktop, ~265 px mobile; export ~740 kB).
 
+## NodeGraph (`src/components/diagram/NodeGraph.vue`, `graph.ts`)
+
+Props: `nodes` (`{ id, label?, x?, y? }`), `edges` (`{ id?, from, to, weight?, label? }`), `directed` (`true`), `nodeStates` (`NodeState`), `edgeStates` (`EdgeState`, keyed by `edgeKey(edge)` = `id` or `from->to`), `nodeBadges` (rendered inside node below label), `layout` (`auto`/`force`/`circle`/`manual`; deterministic force layout normalized to fill the panel, manual coordinates normalized 0–1), `mirror` (flip x), `height`, `label`. Node states: `idle`, `frontier`, `active` (accent fill + halo), `visited`, `path` (amber), `dimmed`. Edge states: `idle`, `active` (accent), `chosen` (amber), `rejected` (dashed rose), `dimmed`. Arrowheads, weight halo, compact below 480 px. Demo: `src/widgets/DijkstraDemo.vue` (7 nodes, 8 StepStage steps, ~430 px desktop / ~390 px mobile; export ~142 kB).
+
 ## SequenceDiagram (`src/components/diagram/SequenceDiagram.vue`)
 
 ```ts
