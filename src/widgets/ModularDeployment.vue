@@ -13,16 +13,16 @@ function setMode(value: unknown) {
 
 const states = {
   mono: {
-    frame: '1 Prozess · 1 Deployment · Aufrufe im selben Speicher',
+    frame: '1 process · 1 deployment · calls in the same memory',
     link1: 'In-Process',
     link2: 'In-Process',
-    note: 'Ein Deployment: Die Module rufen sich über ihre Ports auf, ohne den Core des anderen zu kennen. Schnell und einfach zu betreiben – aber ein Modul kann die anderen mitreißen.',
+    note: 'One deployment: modules call each other through their ports without knowing the other core. Fast and simple to operate, but one module can take the others down with it.',
   },
   micro: {
-    frame: '3 Prozesse · je eigenes Deployment · Netzwerk dazwischen',
-    link1: 'HTTP-Adapter',
-    link2: 'gRPC-Adapter',
-    note: 'Gleicher Core, nur die Adapter werden zu Netzwerk-Clients. Unabhängig skalier- und deploybar – dafür Latenz, Retries, Timeouts und Teilausfälle, die du selbst abfangen musst.',
+    frame: '3 processes · one deployment each · network in between',
+    link1: 'HTTP adapter',
+    link2: 'gRPC adapter',
+    note: 'Same core, only the adapters become network clients. Independently scalable and deployable, at the cost of latency, retries, timeouts and partial failures you have to handle yourself.',
   },
 } as const
 
@@ -39,10 +39,10 @@ const modules = [
 <template>
   <div class="hw-scope @container p-4 pb-3">
     <h2 class="text-[15px] font-semibold">
-      Modular → Microservice: nur der Adapter tauscht
+      Modular → Microservice: only the adapter changes
     </h2>
     <p class="mt-0.5 text-xs text-muted-foreground">
-      Drei Module, derselbe Core-Code. Der Unterschied liegt nur in dem Adapter, der zwischen ihnen vermittelt.
+      Three modules, the same core code. The only difference is the adapter that mediates between them.
     </p>
 
     <div class="mt-2.5">
@@ -51,11 +51,11 @@ const modules = [
         :model-value="mode"
         variant="outline"
         size="sm"
-        aria-label="Deployment-Form"
+        aria-label="Deployment mode"
         @update:model-value="setMode"
       >
         <ToggleGroupItem value="mono">
-          Modularer Monolith
+          Modular monolith
         </ToggleGroupItem>
         <ToggleGroupItem value="micro">
           Microservices
@@ -99,7 +99,7 @@ const modules = [
       </p>
     </div>
     <p class="mt-1 text-xs text-muted-foreground">
-      Jedes Modul ist selbst ein Hexagon: Andere Module sieht es nur durch einen Adapter an seinem Port.
+      Each module is itself a hexagon: it sees other modules only through an adapter on its port.
     </p>
   </div>
 </template>

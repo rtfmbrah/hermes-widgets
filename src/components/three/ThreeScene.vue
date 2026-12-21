@@ -12,6 +12,11 @@ const props = withDefaults(defineProps<{
   lights?: boolean
   autoRotate?: boolean
   background?: string | null
+  bare?: boolean
+  rotateLimit?: number
+  pitchLimit?: number
+  zoomMin?: number
+  zoomMax?: number
 }>(), {
   height: 240,
   cameraPosition: () => [3.2, 2.2, 4.2],
@@ -20,6 +25,11 @@ const props = withDefaults(defineProps<{
   lights: true,
   autoRotate: false,
   background: null,
+  bare: false,
+  rotateLimit: 0,
+  pitchLimit: 0.3,
+  zoomMin: 2,
+  zoomMax: 12,
 })
 
 const emit = defineEmits<{ ready: [api: ThreeApi] }>()
@@ -44,7 +54,7 @@ onMounted(() => {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
   } catch {
-    error.value = 'WebGL ist hier nicht verfügbar.'
+    error.value = 'WebGL is not available here.'
     return
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
@@ -62,14 +72,107 @@ onMounted(() => {
     scene.add(key)
   }
 
+  const limited = props.controls === 'orbit' && props.rotateLimit > 0
   let controls: OrbitControls | null = null
-  if (props.controls === 'orbit') {
+  const cleanups: Array<() => void> = []
+
+  if (props.controls === 'orbit' && !limited) {
     controls = new OrbitControls(camera, canvas)
     controls.enableDamping = true
     controls.dampingFactor = 0.08
     controls.autoRotate = props.autoRotate
     controls.autoRotateSpeed = 2
     controls.target.set(0, 0, 0)
+  }
+
+  // Limited orbit: small yaw/pitch range with rubber-band resistance and a
+  // soft spring back inside the allowed window when the pointer is released.
+  const initialRadius = camera.position.length() || 5
+  const initialYaw = Math.atan2(camera.position.x, camera.position.z)
+  const initialPitch = Math.asin(THREE.MathUtils.clamp(camera.position.y / initialRadius, -1, 1))
+  const baseRadius = THREE.MathUtils.clamp(initialRadius, props.zoomMin, props.zoomMax)
+  const view = {
+    rawYaw: initialYaw,
+    rawPitch: initialPitch,
+    rawRadius: baseRadius,
+    targetYaw: initialYaw,
+    targetPitch: initialPitch,
+    targetRadius: baseRadius,
+    dragging: false,
+    autoRotate: props.autoRotate,
+  }
+
+  function rubber(value: number, base: number, limit: number): number {
+    const lo = base - limit
+    const hi = base + limit
+    if (value >= lo && value <= hi) return value
+    const excess = value > hi ? value - hi : value - lo
+    const give = Math.max(0.0001, limit * 0.45)
+    const soft = give * (1 - Math.exp(-excess / give))
+    return value > hi ? hi + soft : lo - soft
+  }
+
+  function clampView() {
+    if (view.targetYaw > initialYaw + props.rotateLimit) view.targetYaw = initialYaw + props.rotateLimit
+    if (view.targetYaw < initialYaw - props.rotateLimit) view.targetYaw = initialYaw - props.rotateLimit
+    if (view.targetPitch > initialPitch + props.pitchLimit) view.targetPitch = initialPitch + props.pitchLimit
+    if (view.targetPitch < initialPitch - props.pitchLimit) view.targetPitch = initialPitch - props.pitchLimit
+    view.targetRadius = THREE.MathUtils.clamp(view.targetRadius, props.zoomMin, props.zoomMax)
+  }
+
+  if (limited) {
+    let pointerId: number | null = null
+    let lastX = 0
+    let lastY = 0
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0 && event.pointerType === 'mouse') return
+      pointerId = event.pointerId
+      lastX = event.clientX
+      lastY = event.clientY
+      view.dragging = true
+      canvas.setPointerCapture(event.pointerId)
+      canvas.classList.add('cursor-grabbing')
+    }
+    const onPointerMove = (event: PointerEvent) => {
+      if (!view.dragging || event.pointerId !== pointerId) return
+      const dx = event.clientX - lastX
+      const dy = event.clientY - lastY
+      lastX = event.clientX
+      lastY = event.clientY
+      view.targetYaw -= dx * 0.006
+      view.targetPitch += dy * 0.0045
+      view.targetPitch = THREE.MathUtils.clamp(view.targetPitch, -1.25, 1.25)
+    }
+    const onPointerUp = (event: PointerEvent) => {
+      if (event.pointerId !== pointerId) return
+      pointerId = null
+      view.dragging = false
+      canvas.classList.remove('cursor-grabbing')
+      if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
+      clampView()
+    }
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault()
+      view.targetRadius = THREE.MathUtils.clamp(
+        view.targetRadius * Math.exp(event.deltaY * 0.001),
+        props.zoomMin,
+        props.zoomMax,
+      )
+    }
+
+    canvas.addEventListener('pointerdown', onPointerDown)
+    canvas.addEventListener('pointermove', onPointerMove)
+    canvas.addEventListener('pointerup', onPointerUp)
+    canvas.addEventListener('pointercancel', onPointerUp)
+    canvas.addEventListener('wheel', onWheel, { passive: false })
+    cleanups.push(() => {
+      canvas.removeEventListener('pointerdown', onPointerDown)
+      canvas.removeEventListener('pointermove', onPointerMove)
+      canvas.removeEventListener('pointerup', onPointerUp)
+      canvas.removeEventListener('pointercancel', onPointerUp)
+      canvas.removeEventListener('wheel', onWheel)
+    })
   }
 
   const resize = () => {
@@ -87,10 +190,30 @@ onMounted(() => {
   let callbacks: Array<(info: { dt: number, elapsed: number }) => void> = []
   const clock = new THREE.Clock()
   let elapsed = 0
+
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.1)
     elapsed += dt
     for (const cb of callbacks) cb({ dt, elapsed })
+    if (limited) {
+      if (view.autoRotate && !view.dragging) {
+        view.targetYaw = initialYaw + Math.sin(elapsed * 0.45) * props.rotateLimit * 0.55
+      }
+      const ease = 1 - Math.exp(-dt * 11)
+      view.rawYaw += (view.targetYaw - view.rawYaw) * ease
+      view.rawPitch += (view.targetPitch - view.rawPitch) * ease
+      view.rawRadius += (view.targetRadius - view.rawRadius) * ease
+      const yaw = rubber(view.rawYaw, initialYaw, props.rotateLimit)
+      const pitch = rubber(view.rawPitch, initialPitch, props.pitchLimit)
+      const radius = view.rawRadius
+      const cosPitch = Math.cos(pitch)
+      camera.position.set(
+        radius * cosPitch * Math.sin(yaw),
+        radius * Math.sin(pitch),
+        radius * cosPitch * Math.cos(yaw),
+      )
+      camera.lookAt(0, 0, 0)
+    }
     controls?.update()
     renderer.render(scene, camera)
   })
@@ -116,11 +239,15 @@ onMounted(() => {
       return () => { callbacks = callbacks.filter(c => c !== cb) }
     },
     invalidate() {},
-    setAutoRotate(on) { if (controls) controls.autoRotate = on },
+    setAutoRotate(on) {
+      if (controls) controls.autoRotate = on
+      view.autoRotate = on
+    },
     dispose() {
       renderer.setAnimationLoop(null)
       observer.disconnect()
       controls?.dispose()
+      for (const cleanup of cleanups) cleanup()
       disposeScene()
       renderer.dispose()
     },
@@ -136,10 +263,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div>
+  <div :class="bare ? 'h-full w-full' : ''">
     <div
       ref="frameEl"
-      class="relative w-full overflow-hidden rounded-[10px] border border-border bg-card"
+      :class="bare
+        ? 'relative h-full w-full overflow-hidden'
+        : 'relative w-full overflow-hidden rounded-[10px] border border-border bg-card'"
       :style="{ height: cssHeight }"
     >
       <canvas ref="canvasEl" class="block h-full w-full cursor-grab touch-none active:cursor-grabbing" />

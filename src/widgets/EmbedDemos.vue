@@ -6,15 +6,15 @@ import ThreePlayground from './ThreePlayground.vue'
 <template>
   <div class="hw-scope @container p-4 pb-3">
     <h2 class="text-[15px] font-semibold">
-      Fest eingebettet
+      Fixed embed
     </h2>
     <p class="mt-0.5 text-xs text-muted-foreground">
-      Dieselben Templates ohne Eingaben und ohne Controls: Funktion fest eingespeist, 3D-Modell fest gewählt.
+      The same templates without inputs or controls: function baked in, 3D model fixed.
     </p>
 
     <div class="mt-2.5">
       <div class="text-[11px] text-muted-foreground">
-        Integralsinus <span class="font-mono">Si(x) = ∫₀ˣ sin(t)/t dt</span> mit Asymptote π/2
+        Integral sine <span class="font-mono">Si(x) = ∫₀ˣ sin(t)/t dt</span> with asymptote π/2
       </div>
       <FunctionPlot
         :curves="[

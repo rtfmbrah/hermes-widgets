@@ -1,62 +1,64 @@
-# Hermes Widget-Werkstatt
+# Hermes Widget Workshop
 
-Komponenten-Bibliothek für die Inline-Widgets, die Hermes im Chat zeigt (Ports & Adapters, Diagramme, Rechner). Vue 3 + Vite + Tailwind v4 + shadcn-vue.
+Component library for the inline widgets Hermes renders in chat (ports & adapters diagrams, function plots, calculators, 3D explainers). Vue 3 + Vite + Tailwind v4 + shadcn-vue.
 
-## Befehle
-
-```bash
-pnpm dev                 # Showcase auf http://localhost:5173 (HMR)
-pnpm export              # alle Widgets als Single-File-HTML nach dist/widgets/
-pnpm export HexPortsDiagram   # einzelnes Widget
-pnpm typecheck           # vue-tsc
-```
-
-URL-Parameter des Showcase: `?theme=dark&width=360&widget=modular-deployment`.
-
-## Aufbau
-
-- `src/widgets/*.vue` – ein Widget pro Datei, wird in `src/widgets/registry.ts` für den Showcase registriert.
-- `src/showcase/` – Werkstatt-Shell (Sidebar, Theme-/Breiten-Umschalter, Frame-Mock). Nur für Entwicklung.
-- `src/components/ui/` – shadcn-vue Komponenten (`pnpm dlx shadcn-vue@latest add <name>`).
-- `src/assets/index.css` – Theme-Bridge und Basis-Styles für Showcase und Export.
-- `scripts/export-widget.mjs` – baut ein Widget per `vite-plugin-singlefile` zu einer eigenständigen HTML-Datei.
-
-## Bausteine (Templates)
-
-Neue Widgets setzen auf diesen Bausteinen auf statt Grafik/3D/Mathe je Widget neu zu bauen:
-
-- `src/components/chart/LinePlot.vue` – SVG-Liniengraph. Props: `series` (`{ name, color, points, area?, dashed?, width? }`), `xDomain`, `yDomain`, `includeZero`, `height`, `xTicks`, `yTicks`, `formatX`, `formatY`, `formatHoverX`, `formatHoverY`, `showLegend`, `hover`, `areaBase`. Runde Tick-Schritte, Hover-Tooltip, ResizeObserver + `resize`-Listener.
-- `src/components/three/ThreeScene.vue` – three.js-Host. Props: `height`, `cameraPosition`, `fov`, `controls: 'orbit' | 'none'`, `lights`, `autoRotate`, `background`. Event `ready(api)` liefert `{ scene, camera, renderer, controls, onFrame(cb), invalidate(), setAutoRotate(on), dispose() }`. Szene und Controls gehören ins Widget: `controls="none"` für eigene Steuerung (Slider, Pointer), `'orbit'` für Drag/Zoom-Viewer. Beliebig erweiterbar auf Spiele, Modell-Viewer, Daten-Visualisierung.
-- `src/lib/math/expression.ts` – `compileExpression(text)` parst Mathe-Text und LaTeX (`\frac{}{}`, `\sqrt{}`, `\sin`, `^`, `\cdot`, `\left(…)` …) zu `{ ok, evaluate(x), error }`.
-- `src/lib/format.ts` – `formatNumber`, `formatEuro`, `formatCompact` (de-DE).
-- `src/components/svg/SvgStage.vue` – responsive SVG-Fläche für Diagramme und Skizzen. Props `viewBox`, `label`; Formen per Slot. Klassen `sg-box`, `sg-line`, `sg-acc`, `sg-acc-fill`, `sg-mut`, `sg-mut-fill`, `sg-panel`, `sg-dashed`, `sg-dotted`, `sg-text`, `sg-text-mut`, `sg-text-xs`, `sg-mono`.
-- Schalter für feste Einbettung: `FunctionPlot` (`curves: [{ expr, color?, name? }]`, `xMin`, `xMax`, `editable`, `showHeader`, `height`) und `ThreePlayground` (`showControls`, `showHeader`, `initialShape`, `initialSpeed`, `initialWireframe`, `showHint`, `height`). Beispiel: `EmbedDemos.vue`.
-- `compileExpression` kann zusätzlich `si(x)` / `\mathrm{Si}(x)` und Integrale mit variabler Grenze wie `\int_{0}^{x} \frac{\sin(t)}{t}\,dt`.
-- `ThreeScene` gibt über `ready(api)` `scene`, `camera` und `renderer` frei: eigene Lichter, Meshes und Texturen (z. B. `THREE.CanvasTexture` prozedural gezeichnet oder eingebettete Data-URIs) gehören ins Widget; das Template liefert nur Bühne, Licht und Kamerasteuerung.
-
-Beispiel-Widgets, die die Bausteine benutzen: `FunctionPlot.vue`, `CompoundInterest.vue`, `ThreePlayground.vue`, `SvgSketch.vue`, `EmbedDemos.vue`.
-
-## Regeln für Widgets
-
-- Root-Element ist `<div class="hw-scope @container p-4 pb-3">`.
-- Farben nur über die semantischen Tokens (`text-foreground`, `text-muted-foreground`, `text-primary`, `border-border`, `bg-card`). Sie laufen über die `--h-*`-Aliase in `.hw-scope`, die die vom Hermes-Frame injizierten Variablen (`--foreground`, `--muted-foreground`, `--accent`, `--border`, `--card`) lesen. Diese Namen niemals selbst in `:root` definieren.
-- Responsiv über Container-Queries (`@min-[620px]:...`), nicht über Viewport-Breakpoints: Im Showcase ist der Frame ein Container in einem breiten Fenster.
-- Animationen nur über `opacity`/`transform` (keine Height-Animationen, der Frame dockt an die Inhaltshöhe). Kein `mode="out-in"`-Transition für Text: keyed Span mit CSS-Animation (`class="swap"`) ist robust gegen rAF-Pausen. `prefers-reduced-motion` ist global abgedeckt.
-- Keine externen Ressourcen (Fonts, CDNs, Bilder). Systemschrift, alles inline.
-- Zielgröße: 250–450 px hoch bei 960 px Breite, mobil unter 700 px, kein horizontales Overflow.
-
-## Veröffentlichen in den Chat
+## Commands
 
 ```bash
-pnpm export                                              # auf peecee
-scp peecee:/home/mm/projects/hermes-widgets/dist/widgets/<slug>.html ~/.hermes/widgets/   # vom Hermes-LXC aus
+pnpm dev                      # showcase at http://localhost:5173 (HMR)
+pnpm export                   # build every widget as single-file HTML into dist/widgets/
+pnpm export HexPortsDiagram   # build one widget
+pnpm typecheck                # vue-tsc
 ```
 
-Danach im Chat `::preview{file="/home/hermes/.hermes/widgets/<slug>.html"}`.
+Showcase URL parameters: `?theme=dark&width=360&widget=modular-deployment`.
 
-## Dev-Server
+## Layout
 
-Läuft auf peecee an `0.0.0.0:5173`. Neustart von peecee oder Abbruch:
+- `src/widgets/*.vue` – one widget per file, registered in `src/widgets/registry.ts` for the showcase.
+- `src/showcase/` – workshop shell (sidebar, theme/width toggles, frame mock). Development only.
+- `src/components/ui/` – shadcn-vue components (`pnpm dlx shadcn-vue@latest add <name>`).
+- `src/assets/index.css` – theme bridge and base styles for the showcase and exports.
+- `scripts/export-widget.mjs` – bundles one widget into a standalone HTML file via `vite-plugin-singlefile`.
+
+## Building blocks (templates)
+
+New widgets build on these templates instead of re-implementing charts, 3D or math every time:
+
+- `src/components/chart/LinePlot.vue` – SVG line chart. Props: `series` (`{ name, color, points, area?, dashed?, width? }`), `xDomain`, `yDomain`, `includeZero`, `height`, `xTicks`, `yTicks`, `formatX`, `formatY`, `formatHoverX`, `formatHoverY`, `showLegend`, `hover`, `areaBase`. Nice tick steps, hover tooltip, ResizeObserver + `resize` listener.
+- `src/components/three/ThreeScene.vue` – three.js host. Props: `height`, `cameraPosition`, `fov`, `controls: 'orbit' | 'none'`, `lights`, `autoRotate`, `background`, `bare`, `rotateLimit`, `pitchLimit`, `zoomMin`, `zoomMax`. Event `ready(api)` provides `{ scene, camera, renderer, controls, onFrame(cb), invalidate(), setAutoRotate(on), dispose() }`. Scene and controls live in the widget: `controls="none"` for custom control (sliders, pointer), `'orbit'` for a drag/zoom viewer. With `rotateLimit > 0` the viewer uses a limited orbit instead of free OrbitControls: yaw and pitch stay within a small window around the initial view, drag past the limit meets rubber-band resistance, releasing springs back inside the window, and the wheel zooms between `zoomMin` and `zoomMax`. Extensible to games, model viewers or data visualisation.
+- `src/components/scrolly/StepStage.vue` – step-driven explainer template (Claude-artifact style). Props: `steps` (`{ label?, caption?, duration? }[]`), `autoplay`, `loop`, `interval`, `aspect`, `height`, `showControls`, `ariaLabel`. Event `change(index)`; scoped slot `{ index, step, progress, playing, count }`. Renders title/caption overlays and a full-width scrubber timeline with play/pause, previous/next, a step counter and keyboard controls (←/→/Space). The timeline can be clicked or dragged to seek across all steps. Captions move below the stage under 480 px via a container query.
+- `src/lib/math/expression.ts` – `compileExpression(text)` parses plain math and LaTeX (`\frac{}{}`, `\sqrt{}`, `\sin`, `^`, `\cdot`, `\left(… )` …) into `{ ok, evaluate(x), error }`.
+- `src/lib/format.ts` – `formatNumber`, `formatEuro`, `formatCompact` (en-US).
+- `src/components/svg/SvgStage.vue` – responsive SVG canvas for diagrams and sketches. Props `viewBox`, `label`; shapes via slot. Classes `sg-box`, `sg-line`, `sg-acc`, `sg-acc-fill`, `sg-mut`, `sg-mut-fill`, `sg-panel`, `sg-dashed`, `sg-dotted`, `sg-text`, `sg-text-mut`, `sg-text-xs`, `sg-mono`.
+- Fixed-embed switches: `FunctionPlot` (`curves: [{ expr, color?, name? }]`, `xMin`, `xMax`, `editable`, `showHeader`, `height`) and `ThreePlayground` (`showControls`, `showHeader`, `initialShape`, `initialSpeed`, `initialWireframe`, `showHint`, `height`). Example: `EmbedDemos.vue`.
+- `compileExpression` additionally supports `si(x)` / `\mathrm{Si}(x)` and integrals with a variable upper bound such as `\int_{0}^{x} \frac{\sin(t)}{t}\,dt`.
+- `ThreeScene` exposes `scene`, `camera` and `renderer` through `ready(api)`: custom lights, meshes and textures (e.g. procedurally drawn `THREE.CanvasTexture` or embedded data URIs) belong in the widget; the template only supplies the stage, lights and camera controls.
+
+Example widgets using these blocks: `FunctionPlot.vue`, `CompoundInterest.vue`, `ThreePlayground.vue`, `SvgSketch.vue`, `EmbedDemos.vue`, `ExplainerDemo.vue` (WebGL explainer built on `ThreeScene` + `StepStage`).
+
+## Widget rules
+
+- Root element is `<div class="hw-scope @container p-4 pb-3">`.
+- Colors only via semantic tokens (`text-foreground`, `text-muted-foreground`, `text-primary`, `border-border`, `bg-card`). They run through the `--h-*` aliases in `.hw-scope`, which read the variables injected by the Hermes frame (`--foreground`, `--muted-foreground`, `--accent`, `--border`, `--card`). Never define those names on `:root` yourself.
+- Responsive via container queries (`@min-[620px]:...`), not viewport breakpoints: in the showcase the frame is a container inside a wide window.
+- Animate only `opacity`/`transform` (no height animations; the frame docks to content height). Avoid `mode="out-in"` transitions for text: a keyed span with a CSS animation (`class="swap"`) is robust against dropped rAF frames. `prefers-reduced-motion` is covered globally.
+- No external resources (fonts, CDNs, images). System fonts, everything inline.
+- Target size: 250–450 px tall at 960 px width, under 700 px on mobile, no horizontal overflow.
+- Code and UI copy are English: identifiers, comments, error messages, docs, aria labels and visible text.
+
+## Publishing into chat
+
+```bash
+pnpm export                                              # on peecee
+scp peecee:/home/mm/projects/hermes-widgets/dist/widgets/<slug>.html ~/.hermes/widgets/   # from the Hermes LXC
+```
+
+Then in chat: `::preview{file="/home/hermes/.hermes/widgets/<slug>.html"}`.
+
+## Dev server
+
+Runs on peecee at `0.0.0.0:5173`. After a peecee reboot or a disconnect:
 
 ```bash
 cd ~/projects/hermes-widgets

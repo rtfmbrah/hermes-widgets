@@ -102,16 +102,25 @@ onBeforeUnmount(() => {
 <template>
   <div class="hw-scope @container p-4 pb-3">
     <h2 v-if="showHeader" class="text-[15px] font-semibold">
-      3D-Ansicht: Three.js-Vorlage
+      3D View: Three.js Template
     </h2>
     <p v-if="showHeader" class="mt-0.5 text-xs text-muted-foreground">
-      Renderer, Kamera, Licht und Orbit-Steuerung kommen vom Template – Szene und Controls stecken im Widget.
+      Renderer, camera, lights and limited orbit controls come from the template — scene and controls live in the widget.
     </p>
 
     <div class="mt-2.5">
-      <ThreeScene :height="height" :camera-position="[2.6, 2.0, 3.8]" controls="orbit" @ready="onReady">
+      <ThreeScene
+        :height="height"
+        :camera-position="[2.6, 2.0, 3.8]"
+        controls="orbit"
+        :rotate-limit="0.55"
+        :pitch-limit="0.3"
+        :zoom-min="3.4"
+        :zoom-max="6.8"
+        @ready="onReady"
+      >
         <template v-if="showHint" #overlay>
-          <span class="rounded-md bg-card/80 px-1.5 py-0.5 text-[10.5px] text-muted-foreground backdrop-blur-[2px]">Ziehen: drehen · Rad: zoomen</span>
+          <span class="rounded-md bg-card/80 px-1.5 py-0.5 text-[10.5px] text-muted-foreground backdrop-blur-[2px]">Drag to rotate · Scroll to zoom</span>
         </template>
       </ThreeScene>
     </div>
@@ -122,29 +131,29 @@ onBeforeUnmount(() => {
         :model-value="shape"
         variant="outline"
         size="sm"
-        aria-label="Form"
+        aria-label="Shape"
         @update:model-value="setShape"
       >
         <ToggleGroupItem value="knot">
-          Knoten
+          Torus knot
         </ToggleGroupItem>
         <ToggleGroupItem value="box">
-          Würfel
+          Cube
         </ToggleGroupItem>
         <ToggleGroupItem value="sphere">
-          Kugel
+          Sphere
         </ToggleGroupItem>
       </ToggleGroup>
 
       <div class="flex min-w-[150px] flex-1 items-center gap-2">
-        <span class="text-[11px] text-muted-foreground">Tempo</span>
+        <span class="text-[11px] text-muted-foreground">Speed</span>
         <Slider
           class="flex-1"
           :model-value="[speed]"
           :min="0"
           :max="3"
           :step="0.1"
-          aria-label="Tempo"
+          aria-label="Speed"
           @update:model-value="setSpeed"
         />
         <span class="w-6 text-right font-mono text-[11px] tabular-nums">{{ speed.toFixed(1) }}</span>
@@ -152,7 +161,7 @@ onBeforeUnmount(() => {
 
       <label class="flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
         <Switch :model-value="wireframe" size="sm" @update:model-value="setWireframe" />
-        Drahtgitter
+        Wireframe
       </label>
     </div>
   </div>

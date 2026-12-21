@@ -4,7 +4,7 @@ function formatter(digits: number): Intl.NumberFormat {
   const key = `n${digits}`
   let f = formatters.get(key)
   if (!f) {
-    f = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: digits })
+    f = new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: digits })
     formatters.set(key, f)
   }
   return f
@@ -14,7 +14,7 @@ function euroFormatter(digits: number): Intl.NumberFormat {
   const key = `e${digits}`
   let f = formatters.get(key)
   if (!f) {
-    f = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', minimumFractionDigits: digits, maximumFractionDigits: digits })
+    f = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', minimumFractionDigits: digits, maximumFractionDigits: digits })
     formatters.set(key, f)
   }
   return f
@@ -29,7 +29,7 @@ export function formatEuro(value: number, digits = 0): string {
 }
 
 export function formatCompact(value: number): string {
-  if (Math.abs(value) >= 1_000_000) return `${formatNumber(value / 1_000_000, 1)} Mio.`
+  if (Math.abs(value) >= 1_000_000) return `${formatNumber(value / 1_000_000, 1)}M`
   if (Math.abs(value) >= 1000) return `${formatNumber(value / 1000, 0)}k`
   return formatNumber(value, Math.abs(value) < 10 ? 1 : 0)
 }

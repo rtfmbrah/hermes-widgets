@@ -26,8 +26,8 @@ const result = computed(() => {
 })
 
 const chartSeries = computed(() => [
-  { name: 'Gesamtwert', color: 'var(--h-acc)', points: result.value.totalPoints, area: true },
-  { name: 'Einzahlungen', color: '#8a94a6', points: result.value.paidPoints, dashed: true },
+  { name: 'Total value', color: 'var(--h-acc)', points: result.value.totalPoints, area: true },
+  { name: 'Contributions', color: '#8a94a6', points: result.value.paidPoints, dashed: true },
 ])
 
 interface Field {
@@ -45,29 +45,29 @@ function setSlider(f: Field, values: number[] | undefined) {
 }
 
 const fields = computed<Field[]>(() => [
-  { label: 'Startkapital', display: formatEuro(start.value, 0), min: 0, max: 50000, step: 500, value: start.value, set: (v) => { if (v !== undefined) start.value = v } },
-  { label: 'Sparrate pro Monat', display: formatEuro(monthly.value, 0), min: 0, max: 1000, step: 25, value: monthly.value, set: (v) => { if (v !== undefined) monthly.value = v } },
-  { label: 'Zinssatz p. a.', display: `${formatNumber(rate.value, 1)} %`, min: 0, max: 12, step: 0.1, value: rate.value, set: (v) => { if (v !== undefined) rate.value = v } },
-  { label: 'Laufzeit', display: `${years.value} Jahre`, min: 1, max: 40, step: 1, value: years.value, set: (v) => { if (v !== undefined) years.value = v } },
+  { label: 'Starting capital', display: formatEuro(start.value, 0), min: 0, max: 50000, step: 500, value: start.value, set: (v) => { if (v !== undefined) start.value = v } },
+  { label: 'Monthly contribution', display: formatEuro(monthly.value, 0), min: 0, max: 1000, step: 25, value: monthly.value, set: (v) => { if (v !== undefined) monthly.value = v } },
+  { label: 'Annual rate', display: `${formatNumber(rate.value, 1)} %`, min: 0, max: 12, step: 0.1, value: rate.value, set: (v) => { if (v !== undefined) rate.value = v } },
+  { label: 'Term', display: `${years.value} years`, min: 1, max: 40, step: 1, value: years.value, set: (v) => { if (v !== undefined) years.value = v } },
 ])
 
-const formatAxisX = (v: number) => `${formatNumber(v, 1)} J.`
-const formatHoverX = (v: number) => `${formatNumber(v, 1)} J.`
+const formatAxisX = (v: number) => `${formatNumber(v, 1)} yr`
+const formatHoverX = (v: number) => `${formatNumber(v, 1)} yr`
 </script>
 
 <template>
   <div class="hw-scope @container p-4 pb-3">
     <h2 class="text-[15px] font-semibold">
-      Zinseszins
+      Compound Interest
     </h2>
     <p class="mt-0.5 text-xs text-muted-foreground">
-      Monatliche Verzinsung, Sparraten am Monatsende.
+      Monthly compounding, contributions at the end of each month.
     </p>
 
     <div class="mt-2.5 flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
       <div>
         <div class="text-[11px] text-muted-foreground">
-          Endwert nach {{ years }} Jahren
+          Value after {{ years }} years
         </div>
         <div class="text-2xl font-semibold tabular-nums tracking-tight">
           {{ formatEuro(result.total, 0) }}
@@ -76,7 +76,7 @@ const formatHoverX = (v: number) => `${formatNumber(v, 1)} J.`
       <div class="flex gap-5 text-[11px]">
         <div>
           <div class="text-muted-foreground">
-            Einzahlungen
+            Contributions
           </div>
           <div class="font-mono tabular-nums">
             {{ formatEuro(result.paid, 0) }}
@@ -84,7 +84,7 @@ const formatHoverX = (v: number) => `${formatNumber(v, 1)} J.`
         </div>
         <div>
           <div class="text-muted-foreground">
-            Zinsgewinn
+            Interest earned
           </div>
           <div class="font-mono tabular-nums text-primary">
             {{ formatEuro(result.interest, 0) }}

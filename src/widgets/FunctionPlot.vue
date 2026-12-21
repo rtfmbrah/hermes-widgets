@@ -52,11 +52,11 @@ const range = computed(() => {
   const a = parseNumber(xMin.value)
   const b = parseNumber(xMax.value)
   if (!Number.isFinite(a) || !Number.isFinite(b) || a === b)
-    return { ok: false as const, message: 'x-Bereich braucht zwei verschiedene Zahlen.' }
+    return { ok: false as const, message: 'x range needs two distinct numbers.' }
   const lo = Math.min(a, b)
   const hi = Math.max(a, b)
   if (hi - lo > 1e6)
-    return { ok: false as const, message: 'x-Bereich ist zu groß.' }
+    return { ok: false as const, message: 'x range is too large.' }
   return { ok: true as const, lo, hi }
 })
 
@@ -154,10 +154,10 @@ const formatAxis = (v: number) => formatNumber(v, 2)
 <template>
   <div class="hw-scope @container p-4 pb-3">
     <h2 v-if="showHeader" class="text-[15px] font-semibold">
-      Funktionsgraph
+      Function Plot
     </h2>
     <p v-if="showHeader" class="mt-0.5 text-xs text-muted-foreground">
-      Funktionen als Text oder LaTeX eingeben, z. B. <span class="font-mono text-[11px]">\frac{\sin(x)}{x}</span>, <span class="font-mono text-[11px]">\operatorname{Si}(x)</span> oder <span class="font-mono text-[11px]">\int_{0}^{x} \frac{\sin(t)}{t}\,dt</span>. x im Bogenmaß.
+      Enter functions as text or LaTeX, e.g. <span class="font-mono text-[11px]">\frac{\sin(x)}{x}</span>, <span class="font-mono text-[11px]">\operatorname{Si}(x)</span> or <span class="font-mono text-[11px]">\int_{0}^{x} \frac{\sin(t)}{t}\,dt</span>. x in radians.
     </p>
 
     <div v-if="editable" class="mt-2.5 flex flex-col gap-1.5">
@@ -168,14 +168,14 @@ const formatAxis = (v: number) => formatNumber(v, 2)
           <Input
             v-model="c.expr"
             class="h-7 flex-1 font-mono text-xs md:text-xs"
-            placeholder="z. B. \sin(x) + x/3"
+            placeholder="e.g. \sin(x) + x/3"
             spellcheck="false"
           />
           <Button
             v-if="curves.length > 1"
             variant="ghost"
             size="icon-sm"
-            aria-label="Funktion entfernen"
+            aria-label="Remove function"
             @click="removeCurve(c.id)"
           >
             <X />
@@ -188,17 +188,17 @@ const formatAxis = (v: number) => formatNumber(v, 2)
 
       <div class="flex flex-wrap items-center gap-2">
         <Button v-if="curves.length < 3" variant="outline" size="sm" class="h-7" @click="addCurve">
-          <Plus /> Funktion
+          <Plus /> Add function
         </Button>
         <div class="ml-auto flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <span>x von</span>
+          <span>x from</span>
           <Input
             v-model="xMin"
             class="h-7 w-[64px] px-1.5 text-center font-mono text-xs md:text-xs"
             inputmode="decimal"
             spellcheck="false"
           />
-          <span>bis</span>
+          <span>to</span>
           <Input
             v-model="xMax"
             class="h-7 w-[64px] px-1.5 text-center font-mono text-xs md:text-xs"

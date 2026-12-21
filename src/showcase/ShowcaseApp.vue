@@ -72,7 +72,7 @@ function setWidth(value: unknown) {
     <aside class="flex flex-col gap-1 border-b border-border p-3 md:border-b-0 md:border-r">
       <div class="px-2 pt-1 pb-3">
         <div class="text-sm font-semibold">
-          Widget-Werkstatt
+          Widget Workshop
         </div>
         <div class="mt-0.5 text-[11.5px] text-muted-foreground">
           Vue · shadcn-vue · HMR
@@ -92,7 +92,7 @@ function setWidth(value: unknown) {
       </button>
 
       <div class="mt-auto px-2 pt-3 text-[11px] text-muted-foreground">
-        Änderungen in src/widgets/ erscheinen sofort.
+        Changes in src/widgets/ appear immediately.
       </div>
     </aside>
 
@@ -117,10 +117,10 @@ function setWidth(value: unknown) {
             @update:model-value="setTheme"
           >
             <ToggleGroupItem value="light">
-              Hell
+              Light
             </ToggleGroupItem>
             <ToggleGroupItem value="dark">
-              Dunkel
+              Dark
             </ToggleGroupItem>
           </ToggleGroup>
 
@@ -129,7 +129,7 @@ function setWidth(value: unknown) {
             :model-value="width"
             variant="outline"
             size="sm"
-            aria-label="Breite"
+            aria-label="Width"
             @update:model-value="setWidth"
           >
             <ToggleGroupItem value="960">

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 const drivingAdapters = [
-  { name: 'REST-Controller', flow: 'HTTP → Use Case' },
-  { name: 'CLI / Job', flow: 'Batch → Use Case' },
+  { name: 'REST controller', flow: 'HTTP → use case' },
+  { name: 'CLI / job', flow: 'Batch → use case' },
 ]
 
 const drivenAdapters = [
-  { name: 'Postgres-Repo', flow: 'implementiert Port' },
-  { name: 'HTTP-Client', flow: 'implementiert Port' },
+  { name: 'Postgres repo', flow: 'implements port' },
+  { name: 'HTTP client', flow: 'implements port' },
 ]
 </script>
 
@@ -16,13 +16,13 @@ const drivenAdapters = [
       Hexagonal: Ports &amp; Adapters
     </h2>
     <p class="mt-0.5 text-xs text-muted-foreground">
-      Der Kern kennt die Außenwelt nur über Interfaces, die er selbst definiert.
+      The core knows the outside world only through interfaces it defines itself.
     </p>
 
     <div class="mt-3 grid grid-cols-1 items-center gap-x-1 gap-y-1.5 @min-[620px]:grid-cols-[1fr_26px_minmax(200px,250px)_26px_1fr]">
       <div class="flex flex-row flex-wrap gap-2 @min-[620px]:flex-col">
         <h3 class="basis-full text-[11.5px] font-semibold text-muted-foreground @min-[620px]:basis-auto">
-          Driving Adapters – rufen hinein
+          Driving adapters — call inward
         </h3>
         <div
           v-for="(a, i) in drivingAdapters"
@@ -47,17 +47,17 @@ const drivenAdapters = [
           <div class="hex-inner">
             <div class="port">
               Inbound Port
-              <small>UseCase-Interface</small>
+              <small>Use-case interface</small>
             </div>
             <div class="mt-2.5 text-sm font-semibold">
               Application Core
             </div>
             <div class="mb-2.5 text-[11.5px] text-muted-foreground">
-              Domain-Logik<br>&amp; Use Cases
+              Domain logic<br>&amp; use cases
             </div>
             <div class="port">
               Outbound Port
-              <small>Repository-Interface</small>
+              <small>Repository interface</small>
             </div>
           </div>
         </div>
@@ -72,7 +72,7 @@ const drivenAdapters = [
 
       <div class="flex flex-row flex-wrap gap-2 @min-[620px]:flex-col">
         <h3 class="basis-full text-[11.5px] font-semibold text-muted-foreground @min-[620px]:basis-auto">
-          Driven Adapters – werden gerufen
+          Driven adapters — called by the core
         </h3>
         <div
           v-for="(a, i) in drivenAdapters"
@@ -87,8 +87,8 @@ const drivenAdapters = [
     </div>
 
     <p class="mt-3 text-xs">
-      Der Core importiert nichts nach außen:
-      <span class="text-muted-foreground">Ports definiert er selbst, Adapter hängen sich dran. Postgres gegen In-Memory, REST gegen CLI tauschen – ohne eine Zeile im Core.</span>
+      The core imports nothing from outside:
+      <span class="text-muted-foreground">it defines the ports itself and adapters plug into them. Swap Postgres for in-memory or REST for CLI without touching a single line of the core.</span>
     </p>
   </div>
 </template>
