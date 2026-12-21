@@ -106,7 +106,7 @@ onMounted(() => {
     const lo = base - limit
     const hi = base + limit
     if (value >= lo && value <= hi) return value
-    const excess = value > hi ? value - hi : value - lo
+    const excess = value > hi ? value - hi : lo - value
     const give = Math.max(0.0001, limit * 0.45)
     const soft = give * (1 - Math.exp(-excess / give))
     return value > hi ? hi + soft : lo - soft
@@ -142,7 +142,10 @@ onMounted(() => {
       lastY = event.clientY
       view.targetYaw -= dx * 0.006
       view.targetPitch += dy * 0.0045
-      view.targetPitch = THREE.MathUtils.clamp(view.targetPitch, -1.25, 1.25)
+      const yawReach = props.rotateLimit * 1.9
+      const pitchReach = props.pitchLimit * 1.9
+      view.targetYaw = THREE.MathUtils.clamp(view.targetYaw, initialYaw - yawReach, initialYaw + yawReach)
+      view.targetPitch = THREE.MathUtils.clamp(view.targetPitch, initialPitch - pitchReach, initialPitch + pitchReach)
     }
     const onPointerUp = (event: PointerEvent) => {
       if (event.pointerId !== pointerId) return

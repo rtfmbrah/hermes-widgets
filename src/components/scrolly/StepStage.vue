@@ -343,13 +343,13 @@ defineExpose({ goTo, next, prev, play, pause, toggle, seek: applyFraction })
   transition: none;
 }
 .sv-thumb {
-  transition: left 0.08s linear, transform 0.15s ease;
+  transition: left 0.08s linear, scale 0.15s ease;
 }
 .sv-timeline:hover .sv-thumb {
-  transform: translate(-50%, -50%) scale(1.15);
+  scale: 1.15;
 }
 .sv-timeline:active .sv-thumb {
-  transform: translate(-50%, -50%) scale(1.25);
+  scale: 1.25;
 }
 
 .sv-btn {

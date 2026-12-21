@@ -531,7 +531,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="hw-scope @container p-4 pb-3">
-    <StepStage :steps="steps" :aria-label="labels.join('. ')" @change="onStep">
+    <StepStage :steps="steps" aspect="680 / 250" :aria-label="labels.join('. ')" @change="onStep">
       <div class="relative h-full w-full">
         <ThreeScene
           bare
