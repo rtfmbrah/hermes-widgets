@@ -59,7 +59,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Showcase shell and layout | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
 | Single-file export script | `scripts/export-widget.mjs` |
 
-Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `ScatterDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
+Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `ScatterDemo`, `HeatmapDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
 
 ## Build a new widget
 
@@ -74,6 +74,7 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathD
 ## Templates at a glance
 
 - **`LinePlot`** — series chart: `series` (`name`, `color`, `points`), `xDomain`, `yDomain`, `includeZero`, `height`, `formatX`, `formatY`, hover. Uses `ResizeObserver`; verify narrow layouts by loading fresh at 360 px.
+- **`Heatmap`** — responsive SVG matrix heatmap: `cells` (`HeatmapCell`), `rowLabels`, `colLabels`, `min`/`max`, `showValues`, `showLegend`, `unit`, `color`, `maxCellSize`, `cellGap`, `formatValue`, `label`. Single-hue ramp, hover tooltip, HTML legend. Demo: `HeatmapDemo.vue` (weekly CPU load, slug `heatmap-demo`).
 - **`ScatterPlot`** — responsive SVG scatter: `points` (`x`, `y`, `label?`, `group?`, `size?`, `color?`), `groups`, domains, `xLabel`/`yLabel`, `height`, `showLegend`, `trendline`, `hover`, `label`. Group palette, least-squares fit, nearest-point tooltip, auto domains/ticks. Demo: `ScatterDemo.vue` (kerb weight vs. fuel consumption, slug `scatter-demo`).
 - **`TimingDiagram`** — responsive SVG digital timing diagram: `signals` (`TimingSignal` with bit/or bus segments), `duration`, `ticks`, `markers`, `formatTime`, `label`. Square-wave bits, hexagonal bus cells with labels, auto-hiding narrow labels, axis and dashed guides. Demo: `TimingDemo.vue` (SPI Mode 0, CS_N/SCLK/MOSI/MISO, slug `timing-demo`).
 - **`TaylorApprox`** — series approximation plot on `LinePlot`: `f`, `terms` (functions of `t = x - center`), `count`, `center`, domains, `height`, `samples`, `targetName`, `approxName`, `showLegend`. Target dashed muted, partial sum solid accent. Demo: `TaylorDemo.vue` (sin x Maclaurin, 1–9 terms, Terms slider, live `P₅(x)` legend name; slug `taylor-demo`).

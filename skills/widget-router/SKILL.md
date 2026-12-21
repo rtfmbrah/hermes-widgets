@@ -48,6 +48,7 @@ If unsure, give the short text answer and offer the visual as a next step.
 | Ports and adapters, layers, modules, deployment comparison | `HexPortsDiagram.vue` or `ModularDeployment.vue` | Existing diagrams using `SvgStage.vue`; copy structure for a new architecture |
 | Free-form diagram, control loop, state machine, sketch with boxes/arrows/labels | `SvgStage.vue` | `SvgSketch.vue`; responsive SVG slot with `sg-*` classes |
 | Function plot, LaTeX input, integral/derivative, parameterized curve | `FunctionPlot.vue` | `LinePlot.vue` + `expression.ts`; editable by default, bake values in for an embed |
+| Heatmaps, weekday/hour grids, intensity matrices | `Heatmap.vue` | `HeatmapDemo.vue`; row/col labels, auto grid from cells, hover tooltip; types in `heatmap.ts` |
 | Scatter plots, correlation, grouped point clouds | `ScatterPlot.vue` | `ScatterDemo.vue`; supply points and optional groups; `trendline` adds the least-squares fit |
 | Own data series, trends, comparison of measured data | `LinePlot.vue` | Define `series`, `xDomain`, `yDomain`, formatting yourself |
 | Categorical comparison, part-to-whole, grouped/stacked bars | `BarChart.vue` | `BarChartDemo.vue`; categories + series, grouped or stacked, hover tooltip |

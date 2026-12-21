@@ -2,6 +2,10 @@
 
 Use these blocks directly or copy the closest widget. All components live under `src/components/`; all colors use the semantic `--h-*` tokens defined on `.hw-scope` in `src/assets/index.css`.
 
+## Heatmap (`src/components/chart/Heatmap.vue`)
+
+Types in `src/components/chart/heatmap.ts`: `HeatmapCell` (`row`, `col`, `value`, optional `label`). Props: `cells`, `rowLabels`, `colLabels`, `min` / `max`, `showValues`, `showLegend`, `unit`, `color`, `maxCellSize` (`36`), `cellGap` (`2`), `formatValue`, `label`. Responsive via `ResizeObserver`; square rounded cells with a single-hue opacity ramp (`0.18 + 0.82 * t`), capped cell size and centered grid, optional in-cell values, hover outline and tooltip with row/col/value, HTML Less/More legend. Demo: `src/widgets/HeatmapDemo.vue` (7 days × 12 hours synthetic CPU load, `%` unit; ~398 px desktop, ~306 px mobile; export ~126 kB).
+
 ## ScatterPlot (`src/components/chart/ScatterPlot.vue`)
 
 Props: `points` (`x`, `y`, optional `label`, `group`, `size`, `color`), `groups` (`id`, optional `label`, `color`), `xDomain` / `yDomain` (auto nice domains when omitted), `xLabel` / `yLabel`, `height` (`220`), `showLegend` (`true`), `trendline` (`false`; least-squares fit across all points), `hover` (`true`), `label`. Responsive via `ResizeObserver`; grid + axes; palette accent, amber, green, blue, pink; clipped points and fit; nearest-point hover within 16 px with tooltip lines for label, group and coordinates; legend below. Demo: `src/widgets/ScatterDemo.vue` (16 car points in Petrol/Diesel groups, kerb weight vs. consumption, pooled trendline, Pearson `r` badge computed live; ~343 px desktop, ~391 px mobile; export ~745 kB).

@@ -1,6 +1,7 @@
 import type { Component } from 'vue'
 import BarChartDemo from './BarChartDemo.vue'
 import ScatterDemo from './ScatterDemo.vue'
+import HeatmapDemo from './HeatmapDemo.vue'
 import CompoundInterest from './CompoundInterest.vue'
 import EmbedDemos from './EmbedDemos.vue'
 import ExplainerDemo from './ExplainerDemo.vue'
@@ -55,6 +56,12 @@ export const widgets: WidgetEntry[] = [
     title: 'Scatter Plot',
     lead: 'Grouped points, least-squares line and hover details',
     component: ScatterDemo,
+  },
+  {
+    slug: 'heatmap-demo',
+    title: 'Heatmap',
+    lead: 'Weekday and hour grid with hover readout',
+    component: HeatmapDemo,
   },
   {
     slug: 'compound-interest',
