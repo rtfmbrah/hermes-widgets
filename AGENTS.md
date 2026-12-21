@@ -34,11 +34,11 @@ If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-t
 |---|---|
 | Widgets | `src/widgets/*.vue`, registered in `src/widgets/registry.ts` |
 | Line/bar chart templates | `src/components/chart/LinePlot.vue`, `src/components/chart/BarChart.vue` |
-| Sequence diagram template | `src/components/diagram/SequenceDiagram.vue` |
+| Diagram templates | `src/components/diagram/SequenceDiagram.vue`, `src/components/diagram/TimingDiagram.vue`, `src/components/diagram/timing.ts` |
 | Math templates (KaTeX, matrix, vector field, 3D surface, Taylor) | `src/components/math/Formula.vue`, `src/components/math/Derivation.vue`, `src/components/math/MatrixTransform.vue`, `src/components/math/VectorField.vue`, `src/components/math/SurfacePlot.vue`, `src/components/math/TaylorApprox.vue` |
 | KaTeX fonts/stylesheet trim | `src/assets/katex.css`, `scripts/trim-katex-css.mjs` |
 | Function plot + math parser | `src/widgets/FunctionPlot.vue`, `src/lib/math/expression.ts` |
-| Demos (charts, sequence, math) | `src/widgets/BarChartDemo.vue`, `src/widgets/SequenceDemo.vue`, `src/widgets/MathDemo.vue`, `src/widgets/MatrixDemo.vue`, `src/widgets/VectorFieldDemo.vue`, `src/widgets/SurfaceDemo.vue`, `src/widgets/TaylorDemo.vue` |
+| Demos (charts, sequence, timing, math) | `src/widgets/BarChartDemo.vue`, `src/widgets/SequenceDemo.vue`, `src/widgets/TimingDemo.vue`, `src/widgets/MathDemo.vue`, `src/widgets/MatrixDemo.vue`, `src/widgets/VectorFieldDemo.vue`, `src/widgets/SurfaceDemo.vue`, `src/widgets/TaylorDemo.vue` |
 | Finance/what-if example | `src/widgets/CompoundInterest.vue` |
 | 3D template | `src/components/three/ThreeScene.vue`, `src/components/three/types.ts` |
 | 3D playground | `src/widgets/ThreePlayground.vue` |
@@ -76,3 +76,4 @@ If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-t
 ## Publishing notes
 
 `pnpm export` writes `dist/widgets/<slug>.html`. The Hermes chat preview loads that standalone file from the widgets directory (`~/.hermes/widgets/` on the Hermes host); the reply directive must use the absolute path. When working from another machine, copy changed source files to the peecee checkout, run typecheck/export there, then copy the exported HTML into the Hermes widgets directory.
+

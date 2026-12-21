@@ -13,6 +13,7 @@ import SurfaceDemo from './SurfaceDemo.vue'
 import TaylorDemo from './TaylorDemo.vue'
 import ModularDeployment from './ModularDeployment.vue'
 import SequenceDemo from './SequenceDemo.vue'
+import TimingDemo from './TimingDemo.vue'
 import SvgSketch from './SvgSketch.vue'
 import ThreePlayground from './ThreePlayground.vue'
 
@@ -59,6 +60,12 @@ export const widgets: WidgetEntry[] = [
     title: 'Sequence Diagram',
     lead: 'Actors, lifelines and typed messages',
     component: SequenceDemo,
+  },
+  {
+    slug: 'timing-demo',
+    title: 'Timing Diagram',
+    lead: 'Digital waveforms, buses and clock edges',
+    component: TimingDemo,
   },
   {
     slug: 'math-demo',

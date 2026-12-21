@@ -56,6 +56,10 @@ interface BarSeries {
 
 Colors come from `series[i].color`, otherwise the built-in 5-color palette. For negative bars the baseline is zero; interior stacked segments stay square, only outer ends are rounded. Host is flexible (`w-full`); width comes from a `ResizeObserver`. See `src/widgets/BarChartDemo.vue` for the grouped/stacked `ToggleGroup`.
 
+## TimingDiagram (`src/components/diagram/TimingDiagram.vue`)
+
+Types in `src/components/diagram/timing.ts`: `TimingSignal` (`id?`, `name`, `kind?: 'bit' | 'bus'`, `color?`, `segments`), `TimingSegment` (`from`, `to`, `value?` for bits as `0 | 1 | 'x' | 'z'`, `label?` for bus cells), `TimingMarker` (`t`, `label?`, `color?`). Props: `signals`, `duration` (auto from max segment end), `ticks` (auto nice ticks), `markers`, `formatTime`, `label`. Responsive via `ResizeObserver`; draws left-hand signal names, square-wave bit traces with vertical edges, hexagonal bus cells (labels hidden when a cell is too narrow), a bottom time axis, and optional dashed guides with edge-aware labels. Bit values `'x'`/`'z'` draw at mid-level; gaps between segments hold the previous level. Demo: `src/widgets/TimingDemo.vue` (SPI Mode 0, CS_N + SCLK + MOSI 0xA6 + MISO 0x59, 8 rising-edge markers; ~242 px desktop, ~265 px mobile; export ~740 kB).
+
 ## SequenceDiagram (`src/components/diagram/SequenceDiagram.vue`)
 
 ```ts
