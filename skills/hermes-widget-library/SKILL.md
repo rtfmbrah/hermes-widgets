@@ -42,7 +42,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Line chart template (series, axes, hover, zero line) | `src/components/chart/LinePlot.vue` |
 | Bar chart template (grouped/stacked, hover tooltip) | `src/components/chart/BarChart.vue` |
 | Sequence diagram template (actors, lifelines, replies) | `src/components/diagram/SequenceDiagram.vue` |
-| Math templates: formula, derivation, 2×2 matrix, vector field, 3D surface | `src/components/math/Formula.vue`, `src/components/math/Derivation.vue`, `src/components/math/MatrixTransform.vue`, `src/components/math/VectorField.vue`, `src/components/math/SurfacePlot.vue` |
+| Math templates: formula, derivation, 2×2 matrix, vector field, 3D surface, Taylor approx | `src/components/math/Formula.vue`, `src/components/math/Derivation.vue`, `src/components/math/MatrixTransform.vue`, `src/components/math/VectorField.vue`, `src/components/math/SurfacePlot.vue`, `src/components/math/TaylorApprox.vue` |
 | Trimmed KaTeX CSS (woff2 only) + refresh script | `src/assets/katex.css`, `scripts/trim-katex-css.mjs` |
 | Function plot widget (editable LaTeX/plain math) | `src/widgets/FunctionPlot.vue` + `src/lib/math/expression.ts` |
 | Compound-interest calculator | `src/widgets/CompoundInterest.vue` |
@@ -58,7 +58,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Showcase shell and layout | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
 | Single-file export script | `scripts/export-widget.mjs` |
 
-Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
+Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
 
 ## Build a new widget
 
@@ -73,6 +73,7 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathD
 ## Templates at a glance
 
 - **`LinePlot`** — series chart: `series` (`name`, `color`, `points`), `xDomain`, `yDomain`, `includeZero`, `height`, `formatX`, `formatY`, hover. Uses `ResizeObserver`; verify narrow layouts by loading fresh at 360 px.
+- **`TaylorApprox`** — series approximation plot on `LinePlot`: `f`, `terms` (functions of `t = x - center`), `count`, `center`, domains, `height`, `samples`, `targetName`, `approxName`, `showLegend`. Target dashed muted, partial sum solid accent. Demo: `TaylorDemo.vue` (sin x Maclaurin, 1–9 terms, Terms slider, live `P₅(x)` legend name; slug `taylor-demo`).
 - **`SurfacePlot`** — 3D surface on `ThreeScene` with free orbit controls: `f(x, y)`, domains, `resolution`, `heightScale`, `wireframe`, `height`, `cameraPosition`, `showHint`. Blue → accent → amber vertex colours by height; wireframe overlay. Demo: `SurfaceDemo.vue` (ripple/saddle/peak, live KaTeX formula, height slider, wireframe switch).
 - **`VectorField`** — direction/phase portrait: callbacks `dx`, `dy`, domains, `v-model:seeds`, `interactive`, `maxTrajectories`, `density`, `steps`, `stepSize`, `xLabel`, `yLabel`. Draws arrows + forward/backward trajectories, click adds a seed. Demo: `VectorFieldDemo.vue` (damped pendulum, slug `vector-field-demo`; Reset button).
 - **`MatrixTransform`** — 2×2 linear map: `matrix` (`[a,b,c,d]` row-major), `range` (`3`), `label`. Shows grid, unit square, basis vectors; determinant sign colours. Demo: `MatrixDemo.vue` (four sliders, live KaTeX matrix and determinant badge).

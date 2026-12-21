@@ -379,7 +379,12 @@ function onPointerMove(event: PointerEvent) {
 
     <div v-if="showLegend && legendSeries.length" class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
       <span v-for="s in legendSeries" :key="`legend-${s.index}`" class="inline-flex items-center gap-1.5">
-        <span class="inline-block h-0.5 w-3 rounded-full" :style="{ background: s.color }" />
+        <span
+          v-if="s.dashed"
+          class="inline-block w-3.5 border-t border-dashed"
+          :style="{ borderColor: s.color }"
+        />
+        <span v-else class="inline-block h-0.5 w-3 rounded-full" :style="{ background: s.color }" />
         {{ s.name }}
       </span>
     </div>

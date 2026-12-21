@@ -97,6 +97,10 @@ Props: `dx` and `dy` (required, `(x, y) => number`), `xDomain` / `yDomain` (`[-3
 
 Props: `f` (required, `(x, y) => number`), `xDomain` / `yDomain` (`[-3, 3]`), `resolution` (`40`; plane segments per side), `heightScale` (`1`), `wireframe` (`true`), `height` (`230`), `cameraPosition` (`[6.0, 4.8, 7.2]`), `showHint` (`true`). Builds a `PlaneGeometry`, maps vertices through `f`, centers the height range vertically, computes normals, and assigns a blue → resolved `--h-acc` → amber vertex-colour gradient. Draws a `WireframeGeometry` overlay when `wireframe` is true. Uses `ThreeScene` with free `orbit` controls (not the limited explainer camera) and rebuilds when any prop changes. Keep the camera pulled back enough that tall or rippling domains stay inside the viewport with a margin. Demo: `src/widgets/SurfaceDemo.vue` (Ripple / Saddle / Peak presets, live KaTeX formula, Height slider, Wireframe switch; toolbar wraps cleanly at 360 px; ~344 px desktop, ~393 px mobile; export ~1.4 MB including three.js + KaTeX).
 
+## TaylorApprox (`src/components/math/TaylorApprox.vue`)
+
+Props: `f` (required), `terms` (required, array of `(t) => number` where `t = x - center`), `count` (`1`; number of active terms from the start), `center` (`0`), `xDomain` (`[-6, 6]`), `yDomain` (`[-2.2, 2.2]`), `height` (`200`), `samples` (`420`), `targetName` (`f(x)`), `approxName` (`partial sum`), `showLegend` (`true`). Renders `LinePlot` with the target dashed muted and the partial sum solid accent; polynomial values are clamped two y-spans outside the domain so clipped divergence stays clean. `LinePlot`'s legend now draws dashed swatches for dashed series. Demo: `src/widgets/TaylorDemo.vue` (sin x, 1–9 terms, degree labels `P₅(x)` via Unicode subscripts, Terms slider; ~316 px desktop, ~346 px mobile; export ~800 kB).
+
 ## FunctionPlot (`src/widgets/FunctionPlot.vue`)
 
 Props: `curves?: Array<{ expr: string; color?: string; name?: string }>`, `xMin?: string`, `xMax?: string`, `editable?: boolean` (default `true`), `showHeader?: boolean` (default `true`), `height?: number` (default `210`).

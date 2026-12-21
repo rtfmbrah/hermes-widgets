@@ -10,6 +10,7 @@ import MathDemo from './MathDemo.vue'
 import MatrixDemo from './MatrixDemo.vue'
 import VectorFieldDemo from './VectorFieldDemo.vue'
 import SurfaceDemo from './SurfaceDemo.vue'
+import TaylorDemo from './TaylorDemo.vue'
 import ModularDeployment from './ModularDeployment.vue'
 import SequenceDemo from './SequenceDemo.vue'
 import SvgSketch from './SvgSketch.vue'
@@ -82,6 +83,12 @@ export const widgets: WidgetEntry[] = [
     title: 'Surface Plot',
     lead: 'Interactive 3D surfaces with orbit controls',
     component: SurfaceDemo,
+  },
+  {
+    slug: 'taylor-demo',
+    title: 'Taylor Approximation',
+    lead: 'Maclaurin polynomials approaching sin x',
+    component: TaylorDemo,
   },
   {
     slug: 'three-playground',
