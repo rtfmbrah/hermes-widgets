@@ -54,6 +54,7 @@ If unsure, give the short text answer and offer the visual as a next step.
 | Equation, formula, derivation, algebra/calculus steps | `Formula.vue` / `Derivation.vue` | `MathDemo.vue`; `Formula` for one typeset equation, `Derivation` for numbered steps with notes; prefer chat Markdown math for a single short inline formula |
 | Linear algebra, matrix transformation, eigenvectors/determinant intuition | `MatrixTransform.vue` | `MatrixDemo.vue`; 2×2 matrix sliders update grid, unit square, basis vectors and determinant in real time |
 | Vector fields, phase portraits, ODE/dynamical systems, stability intuition | `VectorField.vue` | `VectorFieldDemo.vue`; supply `dx`/`dy` callbacks, initial seeds, optional click-to-add trajectories |
+| Multivariable functions, 3D surfaces, extrema/saddle intuition | `SurfacePlot.vue` | `SurfaceDemo.vue`; pass `f(x, y)`, optional height exaggeration and wireframe toggle; free orbit camera |
 | Compound interest, growth, rates and contributions | `CompoundInterest.vue` | Editable inputs + `LinePlot`; adapt for similar what-if calculators |
 | 3D object/model viewer, free inspect, rotate and zoom | `ThreePlayground.vue` or `ThreeScene.vue` with `controls="orbit"` | Default free OrbitControls; no `rotate-limit` |
 | Step-by-step "how X works" with ordered phases, ideally 3D | `StepStage.vue` + `ThreeScene.vue` | Copy `ExplainerDemo.vue` or `HandshakeDemo.vue`; limited orbit, full-width timeline |

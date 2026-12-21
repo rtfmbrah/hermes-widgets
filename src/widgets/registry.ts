@@ -9,6 +9,7 @@ import HexPortsDiagram from './HexPortsDiagram.vue'
 import MathDemo from './MathDemo.vue'
 import MatrixDemo from './MatrixDemo.vue'
 import VectorFieldDemo from './VectorFieldDemo.vue'
+import SurfaceDemo from './SurfaceDemo.vue'
 import ModularDeployment from './ModularDeployment.vue'
 import SequenceDemo from './SequenceDemo.vue'
 import SvgSketch from './SvgSketch.vue'
@@ -75,6 +76,12 @@ export const widgets: WidgetEntry[] = [
     title: 'Vector Field',
     lead: 'Phase portrait with click-to-trace trajectories',
     component: VectorFieldDemo,
+  },
+  {
+    slug: 'surface-demo',
+    title: 'Surface Plot',
+    lead: 'Interactive 3D surfaces with orbit controls',
+    component: SurfaceDemo,
   },
   {
     slug: 'three-playground',
