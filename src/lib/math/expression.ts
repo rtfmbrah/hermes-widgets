@@ -1,5 +1,49 @@
 type Fn = (x: number) => number
 
+function sineIntegral(x: number): number {
+  if (x === 0) return 0
+  const sign = x < 0 ? -1 : 1
+  const ax = Math.abs(x)
+  if (ax <= 8) {
+    let term = ax
+    let sum = ax
+    for (let k = 1; k < 60; k++) {
+      term *= -(ax * ax) / (2 * k * (2 * k + 1))
+      sum += term / (2 * k + 1)
+    }
+    return sign * sum
+  }
+  let a = 1
+  let b = 1
+  let fa = 1
+  let fb = 1
+  for (let k = 1; k <= 8; k++) {
+    fa *= -(2 * k - 1) * (2 * k)
+    fb *= -(2 * k) * (2 * k + 1)
+    a += fa / ax ** (2 * k)
+    b += fb / ax ** (2 * k)
+  }
+  const res = Math.PI / 2 - (Math.cos(ax) / ax) * a - (Math.sin(ax) / (ax * ax)) * b
+  return sign * res
+}
+
+function integrate(f: Fn, a: number, b: number): number {
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) return 0
+  if (a > b) return -integrate(f, b, a)
+  const mid = (n: number) => {
+    const h = (b - a) / n
+    let sum = 0
+    for (let i = 0; i < n; i++) {
+      const v = f(a + (i + 0.5) * h)
+      if (Number.isFinite(v)) sum += v
+    }
+    return sum * h
+  }
+  const m1 = mid(64)
+  const m2 = mid(128)
+  return (4 * m2 - m1) / 3
+}
+
 interface FnDef {
   arity: number
   fn: (...args: number[]) => number
@@ -33,6 +77,7 @@ const FUNCTIONS: Record<string, FnDef> = {
   pow: { arity: 2, fn: (a, b) => Math.pow(a, b) },
   atan2: { arity: 2, fn: (a, b) => Math.atan2(a, b) },
   mod: { arity: 2, fn: (a, b) => a - b * Math.floor(a / b) },
+  si: { arity: 1, fn: sineIntegral },
 }
 
 const CONSTANTS: Record<string, number> = {
@@ -43,7 +88,7 @@ const CONSTANTS: Record<string, number> = {
 
 const LATEX_PASS_THROUGH = new Set([
   'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'sinh', 'cosh', 'tanh',
-  'exp', 'ln', 'log', 'sqrt', 'abs', 'floor', 'ceil', 'round', 'min', 'max', 'pow',
+  'exp', 'ln', 'log', 'sqrt', 'abs', 'floor', 'ceil', 'round', 'min', 'max', 'pow', 'si',
 ])
 
 function readGroup(s: string, i: number): { content: string, end: number } | null {
@@ -60,6 +105,40 @@ function readGroup(s: string, i: number): { content: string, end: number } | nul
     }
   }
   throw new Error('Geschweifte Klammer ist nicht geschlossen.')
+}
+
+function readBound(src: string, start: number): { content: string, end: number } | null {
+  let k = start
+  while (k < src.length && /\s/.test(src[k]!)) k++
+  if (src[k] === '{') return readGroup(src, k)
+  if (k < src.length && /[a-zA-Z0-9]/.test(src[k]!)) return { content: src[k]!, end: k + 1 }
+  return null
+}
+
+function parseIntegral(src: string, start: number): { expr: string, end: number } {
+  let k = start
+  let lower: { content: string, end: number } | null = null
+  let upper: { content: string, end: number } | null = null
+  for (let round = 0; round < 2; round++) {
+    while (k < src.length && /\s/.test(src[k]!)) k++
+    if (src[k] === '_' && !lower) {
+      lower = readBound(src, k + 1)
+      if (!lower) throw new Error('\\int: Untergrenze fehlt.')
+      k = lower.end
+    } else if (src[k] === '^' && !upper) {
+      upper = readBound(src, k + 1)
+      if (!upper) throw new Error('\\int: Obergrenze fehlt.')
+      k = upper.end
+    }
+  }
+  if (!lower || !upper) throw new Error('\\int braucht Unter- und Obergrenze, z. B. \\int_{0}^{x} \\sin(t) dt.')
+  const rest = src.slice(k)
+  const m = /(^|[^a-zA-Z\\])d\s*([a-zA-Z])\s*$/.exec(rest)
+  if (!m) throw new Error('\\int braucht ein Differential am Ende, z. B. dt.')
+  const body = rest.slice(0, m.index + m[1]!.length)
+  if (!body.trim()) throw new Error('\\int braucht einen Integranden.')
+  const expr = `int((${latexToExpr(lower.content)}),(${latexToExpr(upper.content)}),${m[2]!.toLowerCase()},(${latexToExpr(body)}))`
+  return { expr, end: src.length }
 }
 
 function latexToExpr(src: string): string {
@@ -91,6 +170,19 @@ function latexToExpr(src: string): string {
       if (!g) throw new Error('\\operatorname braucht ein Argument.')
       out += g.content.trim()
       i = g.end
+      continue
+    }
+    if (name === 'mathrm' || name === 'text' || name === 'textrm') {
+      const g = readGroup(src, j)
+      if (!g) throw new Error(`\\${name} braucht ein Argument.`)
+      out += g.content.replace(/\s+/g, '')
+      i = g.end
+      continue
+    }
+    if (name === 'int') {
+      const parsed = parseIntegral(src, j)
+      out += parsed.expr
+      i = parsed.end
       continue
     }
     if (name === 'left' || name === 'right' || name === 'big' || name === 'Big' || name === 'bigg' || name === 'Bigg') {
@@ -186,7 +278,7 @@ function tokenize(src: string): Token[] {
 
 class Parser {
   private pos = 0
-  constructor(private tokens: Token[]) {}
+  constructor(private tokens: Token[], private varName = 'x') {}
 
   private peek(): Token | undefined { return this.tokens[this.pos] }
   private next(): Token | undefined { return this.tokens[this.pos++] }
@@ -253,8 +345,35 @@ class Parser {
     }
     if (t.kind === 'name') {
       const name = t.value
-      if (name === 'x') return x => x
+      if (name === this.varName) return x => x
       if (name in CONSTANTS) { const v = CONSTANTS[name]!; return () => v }
+      if (name === 'int' && this.peek()?.kind === 'lparen') {
+        this.next()
+        const lower = this.parseAdditive()
+        const c1 = this.next()
+        if (!c1 || c1.kind !== 'comma') throw new Error('int() braucht vier Argumente.')
+        const upper = this.parseAdditive()
+        const c2 = this.next()
+        if (!c2 || c2.kind !== 'comma') throw new Error('int() braucht vier Argumente.')
+        const varToken = this.next()
+        if (!varToken || varToken.kind !== 'name') throw new Error('int() braucht einen Variablennamen als drittes Argument.')
+        const c3 = this.next()
+        if (!c3 || c3.kind !== 'comma') throw new Error('int() braucht vier Argumente.')
+        const body: Token[] = []
+        let depth = 1
+        let tok: Token | undefined
+        while ((tok = this.next())) {
+          if (tok.kind === 'lparen') depth++
+          else if (tok.kind === 'rparen') {
+            depth--
+            if (depth === 0) break
+          }
+          body.push(tok)
+        }
+        if (!tok) throw new Error('Schließende Klammer für int() fehlt.')
+        const integrand = new Parser(body, varToken.value).parse()
+        return x => integrate(integrand, lower(x), upper(x))
+      }
       const def = FUNCTIONS[name]
       if (!def) throw new Error(`Unbekannter Ausdruck: ${name}`)
       if (this.peek()?.kind === 'lparen') {

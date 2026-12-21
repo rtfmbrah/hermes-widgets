@@ -1,8 +1,10 @@
 import type { Component } from 'vue'
 import CompoundInterest from './CompoundInterest.vue'
+import EmbedDemos from './EmbedDemos.vue'
 import FunctionPlot from './FunctionPlot.vue'
 import HexPortsDiagram from './HexPortsDiagram.vue'
 import ModularDeployment from './ModularDeployment.vue'
+import SvgSketch from './SvgSketch.vue'
 import ThreePlayground from './ThreePlayground.vue'
 
 export interface WidgetEntry {
@@ -42,5 +44,17 @@ export const widgets: WidgetEntry[] = [
     title: '3D-Ansicht (Three.js)',
     lead: 'Vorlage: Szene frei, Controls vom Template',
     component: ThreePlayground,
+  },
+  {
+    slug: 'svg-sketch',
+    title: 'SVG-Skizze',
+    lead: 'Freie SVG-Fläche für Diagramme und Skizzen',
+    component: SvgSketch,
+  },
+  {
+    slug: 'embed-demos',
+    title: 'Fest eingebettet',
+    lead: 'Templates ohne Eingaben und Controls',
+    component: EmbedDemos,
   },
 ]

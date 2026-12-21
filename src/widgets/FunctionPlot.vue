@@ -11,18 +11,38 @@ interface Curve {
   id: number
   expr: string
   color: string
+  name?: string
 }
 
 const palette = ['var(--h-acc)', '#e07a3c', '#3aa87a']
 const SAMPLES = 480
 
-let nextId = 3
-const curves = reactive<Curve[]>([
-  { id: 1, expr: '\\sin(x)', color: palette[0]! },
-  { id: 2, expr: '\\frac{x^2}{8} - 2', color: palette[1]! },
-])
-const xMin = ref('-10')
-const xMax = ref('10')
+const props = withDefaults(defineProps<{
+  curves?: Array<{ expr: string, color?: string, name?: string }>
+  xMin?: string
+  xMax?: string
+  editable?: boolean
+  showHeader?: boolean
+  height?: number
+}>(), {
+  editable: true,
+  showHeader: true,
+  height: 210,
+})
+
+const defaults: Array<{ expr: string, color?: string, name?: string }> = [
+  { expr: '\\sin(x)' },
+  { expr: '\\frac{x^2}{8} - 2' },
+]
+let nextId = 1
+const curves = reactive<Curve[]>((props.curves && props.curves.length ? props.curves : defaults).map((c, i) => ({
+  id: nextId++,
+  expr: c.expr,
+  color: c.color ?? palette[i % palette.length]!,
+  name: c.name,
+})))
+const xMin = ref(props.xMin ?? '-10')
+const xMax = ref(props.xMax ?? '10')
 
 function parseNumber(text: string): number {
   return Number.parseFloat(text.replace(',', '.').trim())
@@ -97,7 +117,8 @@ const plotSeries = computed(() => {
   const [yLo, yHi] = yView.value
   const span = yHi - yLo
   return rawCurves.value.map((c) => {
-    const color = curves.find(k => k.id === c.id)?.color ?? palette[0]!
+    const source = curves.find(k => k.id === c.id)
+    const color = source?.color ?? palette[0]!
     const points: Array<[number, number]> = []
     let previous: number | null = null
     for (const [x, y] of c.pts) {
@@ -112,7 +133,7 @@ const plotSeries = computed(() => {
       points.push([x, clamped])
       previous = y
     }
-    return { name: c.raw, color, points }
+    return { name: source?.name ?? c.raw, color, points }
   })
 })
 
@@ -132,14 +153,14 @@ const formatAxis = (v: number) => formatNumber(v, 2)
 
 <template>
   <div class="hw-scope @container p-4 pb-3">
-    <h2 class="text-[15px] font-semibold">
+    <h2 v-if="showHeader" class="text-[15px] font-semibold">
       Funktionsgraph
     </h2>
-    <p class="mt-0.5 text-xs text-muted-foreground">
-      Funktionen als Text oder LaTeX eingeben, z. B. <span class="font-mono text-[11px]">\frac{\sin(x)}{x}</span> oder <span class="font-mono text-[11px]">x^2 - 3x + 1</span>. x im Bogenmaß.
+    <p v-if="showHeader" class="mt-0.5 text-xs text-muted-foreground">
+      Funktionen als Text oder LaTeX eingeben, z. B. <span class="font-mono text-[11px]">\frac{\sin(x)}{x}</span>, <span class="font-mono text-[11px]">\operatorname{Si}(x)</span> oder <span class="font-mono text-[11px]">\int_{0}^{x} \frac{\sin(t)}{t}\,dt</span>. x im Bogenmaß.
     </p>
 
-    <div class="mt-2.5 flex flex-col gap-1.5">
+    <div v-if="editable" class="mt-2.5 flex flex-col gap-1.5">
       <div v-for="(c, i) in curves" :key="c.id">
         <div class="flex items-center gap-2">
           <span class="inline-block size-2 shrink-0 rounded-full" :style="{ background: c.color }" />
@@ -196,7 +217,7 @@ const formatAxis = (v: number) => formatNumber(v, 2)
         :series="plotSeries"
         :x-domain="range.ok ? [range.lo, range.hi] : undefined"
         :y-domain="yView"
-        :height="210"
+        :height="height"
         :x-ticks="6"
         :y-ticks="5"
         :format-x="formatAxis"

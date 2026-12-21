@@ -111,14 +111,22 @@ const yDomain = computed<[number, number]>(() => {
       if (y < lo) lo = y
       if (y > hi) hi = y
     }
-  if (props.includeZero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0) }
   if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [0, 1]
   if (lo === hi) { lo -= 1; hi += 1 }
+  const dataLo = lo
+  const dataHi = hi
+  if (props.includeZero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0) }
   const margin = (hi - lo) * 0.08
   lo -= margin
   hi += margin
   const step = niceStep(hi - lo, props.yTicks)
-  return [Math.floor(lo / step) * step, Math.ceil(hi / step) * step]
+  let snappedLo = Math.floor(lo / step) * step
+  let snappedHi = Math.ceil(hi / step) * step
+  if (props.includeZero) {
+    if (dataLo >= 0) snappedLo = 0
+    if (dataHi <= 0) snappedHi = 0
+  }
+  return [snappedLo, snappedHi]
 })
 
 const xTickValues = computed(() => buildTicks(xDomain.value[0], xDomain.value[1], props.xTicks))

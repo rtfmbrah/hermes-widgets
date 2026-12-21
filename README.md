@@ -29,8 +29,12 @@ Neue Widgets setzen auf diesen Bausteinen auf statt Grafik/3D/Mathe je Widget ne
 - `src/components/three/ThreeScene.vue` – three.js-Host. Props: `height`, `cameraPosition`, `fov`, `controls: 'orbit' | 'none'`, `lights`, `autoRotate`, `background`. Event `ready(api)` liefert `{ scene, camera, renderer, controls, onFrame(cb), invalidate(), setAutoRotate(on), dispose() }`. Szene und Controls gehören ins Widget: `controls="none"` für eigene Steuerung (Slider, Pointer), `'orbit'` für Drag/Zoom-Viewer. Beliebig erweiterbar auf Spiele, Modell-Viewer, Daten-Visualisierung.
 - `src/lib/math/expression.ts` – `compileExpression(text)` parst Mathe-Text und LaTeX (`\frac{}{}`, `\sqrt{}`, `\sin`, `^`, `\cdot`, `\left(…)` …) zu `{ ok, evaluate(x), error }`.
 - `src/lib/format.ts` – `formatNumber`, `formatEuro`, `formatCompact` (de-DE).
+- `src/components/svg/SvgStage.vue` – responsive SVG-Fläche für Diagramme und Skizzen. Props `viewBox`, `label`; Formen per Slot. Klassen `sg-box`, `sg-line`, `sg-acc`, `sg-acc-fill`, `sg-mut`, `sg-mut-fill`, `sg-panel`, `sg-dashed`, `sg-dotted`, `sg-text`, `sg-text-mut`, `sg-text-xs`, `sg-mono`.
+- Schalter für feste Einbettung: `FunctionPlot` (`curves: [{ expr, color?, name? }]`, `xMin`, `xMax`, `editable`, `showHeader`, `height`) und `ThreePlayground` (`showControls`, `showHeader`, `initialShape`, `initialSpeed`, `initialWireframe`, `showHint`, `height`). Beispiel: `EmbedDemos.vue`.
+- `compileExpression` kann zusätzlich `si(x)` / `\mathrm{Si}(x)` und Integrale mit variabler Grenze wie `\int_{0}^{x} \frac{\sin(t)}{t}\,dt`.
+- `ThreeScene` gibt über `ready(api)` `scene`, `camera` und `renderer` frei: eigene Lichter, Meshes und Texturen (z. B. `THREE.CanvasTexture` prozedural gezeichnet oder eingebettete Data-URIs) gehören ins Widget; das Template liefert nur Bühne, Licht und Kamerasteuerung.
 
-Beispiel-Widgets, die die Bausteine benutzen: `FunctionPlot.vue`, `CompoundInterest.vue`, `ThreePlayground.vue`.
+Beispiel-Widgets, die die Bausteine benutzen: `FunctionPlot.vue`, `CompoundInterest.vue`, `ThreePlayground.vue`, `SvgSketch.vue`, `EmbedDemos.vue`.
 
 ## Regeln für Widgets
 

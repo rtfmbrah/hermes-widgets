@@ -9,9 +9,27 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 type Shape = 'knot' | 'box' | 'sphere'
 
-const shape = ref<Shape>('knot')
-const speed = ref(1)
-const wireframe = ref(false)
+const props = withDefaults(defineProps<{
+  showControls?: boolean
+  showHeader?: boolean
+  initialShape?: Shape
+  initialSpeed?: number
+  initialWireframe?: boolean
+  showHint?: boolean
+  height?: number
+}>(), {
+  showControls: true,
+  showHeader: true,
+  initialShape: 'knot',
+  initialSpeed: 1,
+  initialWireframe: false,
+  showHint: true,
+  height: 230,
+})
+
+const shape = ref<Shape>(props.initialShape)
+const speed = ref(props.initialSpeed)
+const wireframe = ref(props.initialWireframe)
 const api = shallowRef<ThreeApi | null>(null)
 
 let mesh: THREE.Mesh | null = null
@@ -83,22 +101,22 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="hw-scope @container p-4 pb-3">
-    <h2 class="text-[15px] font-semibold">
+    <h2 v-if="showHeader" class="text-[15px] font-semibold">
       3D-Ansicht: Three.js-Vorlage
     </h2>
-    <p class="mt-0.5 text-xs text-muted-foreground">
+    <p v-if="showHeader" class="mt-0.5 text-xs text-muted-foreground">
       Renderer, Kamera, Licht und Orbit-Steuerung kommen vom Template – Szene und Controls stecken im Widget.
     </p>
 
     <div class="mt-2.5">
-      <ThreeScene :height="230" :camera-position="[2.6, 2.0, 3.8]" controls="orbit" @ready="onReady">
-        <template #overlay>
-          <span class="rounded-md border border-border bg-card px-1.5 py-0.5 text-[10.5px] text-muted-foreground">Ziehen: drehen · Rad: zoomen</span>
+      <ThreeScene :height="height" :camera-position="[2.6, 2.0, 3.8]" controls="orbit" @ready="onReady">
+        <template v-if="showHint" #overlay>
+          <span class="rounded-md bg-card/80 px-1.5 py-0.5 text-[10.5px] text-muted-foreground backdrop-blur-[2px]">Ziehen: drehen · Rad: zoomen</span>
         </template>
       </ThreeScene>
     </div>
 
-    <div class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div v-if="showControls" class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
       <ToggleGroup
         type="single"
         :model-value="shape"
