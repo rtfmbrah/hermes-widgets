@@ -1,0 +1,104 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn-vue/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@source "../widgets";
+@source "../showcase";
+
+/* Semantic tokens map onto the --h-* bridge defined on .hw-scope, which in
+   turn reads the variables the Hermes chat frame injects. */
+@theme inline {
+  --color-background: transparent;
+  --color-foreground: var(--h-fg);
+  --color-card: var(--h-panel);
+  --color-card-foreground: var(--h-fg);
+  --color-popover: var(--h-panel);
+  --color-popover-foreground: var(--h-fg);
+  --color-primary: var(--h-acc);
+  --color-primary-foreground: var(--h-on-acc);
+  --color-secondary: var(--h-subtle);
+  --color-secondary-foreground: var(--h-fg);
+  --color-muted: var(--h-subtle);
+  --color-muted-foreground: var(--h-mut);
+  --color-accent: var(--h-subtle);
+  --color-accent-foreground: var(--h-fg);
+  --color-destructive: oklch(0.58 0.22 25);
+  --color-border: var(--h-bd);
+  --color-input: var(--h-bd);
+  --color-ring: var(--h-acc);
+  --color-chart-1: var(--h-acc);
+  --color-chart-2: var(--h-mut);
+  --color-chart-3: var(--h-fg);
+  --color-chart-4: var(--h-bd);
+  --color-chart-5: var(--h-panel);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Hermes bridge. The chat frame injects --foreground, --muted-foreground,
+   --accent, --border and --card; never redeclare those names here, alias
+   them into --h-* so the frame always wins. */
+.hw-scope {
+  --radius: 0.625rem;
+  --h-fg: var(--foreground, #1c1d21);
+  --h-mut: var(--muted-foreground, #6b7280);
+  --h-acc: var(--accent, #5b7cfa);
+  --h-bd: var(--border, #d8dce3);
+  --h-panel: var(--card, #f6f7f9);
+  --h-subtle: color-mix(in oklab, var(--h-fg) 8%, transparent);
+  --h-on-acc: #ffffff;
+  color: var(--h-fg);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+@media (prefers-color-scheme: dark) {
+  .hw-scope {
+    --h-fg: var(--foreground, #e8e9ec);
+    --h-mut: var(--muted-foreground, #9aa0aa);
+    --h-acc: var(--accent, #6b8afd);
+    --h-bd: var(--border, #3a3d45);
+    --h-panel: var(--card, #1c1e22);
+    --h-on-acc: #0b0c0e;
+  }
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--h-bd, currentColor);
+  }
+
+  html {
+    color-scheme: light dark;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
