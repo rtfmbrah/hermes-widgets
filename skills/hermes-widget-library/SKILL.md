@@ -40,6 +40,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Add or edit a concrete widget | `src/widgets/<PascalName>.vue` |
 | Register a widget in the showcase | `src/widgets/registry.ts` (`slug`, `title`, `lead`, `component`) |
 | Line chart template (series, axes, hover, zero line) | `src/components/chart/LinePlot.vue` |
+| Gantt / scheduling timeline (rows, segments, markers) | `src/components/chart/GanttChart.vue`, `gantt.ts` |
 | Bar chart template (grouped/stacked, hover tooltip) | `src/components/chart/BarChart.vue` |
 | Sequence diagram template (actors, lifelines, replies) | `src/components/diagram/SequenceDiagram.vue` |
 | Timing diagram (digital waveforms, buses) | `src/components/diagram/TimingDiagram.vue`, `timing.ts` |
@@ -61,7 +62,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Showcase shell and layout | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
 | Single-file export script | `scripts/export-widget.mjs` |
 
-Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `DijkstraDemo`, `StateMachineDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
+Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `DijkstraDemo`, `StateMachineDemo`, `GanttDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
 
 ## Build a new widget
 
@@ -76,6 +77,7 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathD
 ## Templates at a glance
 
 - **`LinePlot`** — series chart: `series` (`name`, `color`, `points`), `xDomain`, `yDomain`, `includeZero`, `height`, `formatX`, `formatY`, hover. Uses `ResizeObserver`; verify narrow layouts by loading fresh at 360 px.
+- **`GanttChart`** — responsive scheduling/Gantt timeline: `rows`, `segments`, `domain`, `ticks`, `markers`, `now`, `rowHeight`, `label`; row tracks with continuous adjacent bars, faint gridlines, axis baseline, auto ticks with end tick, hidden labels when narrow, native tooltips. Demo: `GanttDemo.vue` (round-robin CPU schedule, slug `gantt-demo`, ~247 px desktop / ~244 px mobile).
 - **`Sparkline` / `KpiCard`** — responsive mini trend line (`points`, `color`, `height`, `area`, `smooth`, `showLast`, `strokeWidth`, `label`) and metric card wrapper (`label`, `value`, `unit`, `delta`, `deltaTone`, `hint`, `color`, slot). Demo: `SparklineDemo.vue` (CPU/memory/latency cards, slug `sparkline-demo`).
 - **`Heatmap`** — responsive SVG matrix heatmap: `cells` (`HeatmapCell`), `rowLabels`, `colLabels`, `min`/`max`, `showValues`, `showLegend`, `unit`, `color`, `maxCellSize`, `cellGap`, `formatValue`, `label`. Single-hue ramp, hover tooltip, HTML legend. Demo: `HeatmapDemo.vue` (weekly CPU load, slug `heatmap-demo`).
 - **`ScatterPlot`** — responsive SVG scatter: `points` (`x`, `y`, `label?`, `group?`, `size?`, `color?`), `groups`, domains, `xLabel`/`yLabel`, `height`, `showLegend`, `trendline`, `hover`, `label`. Group palette, least-squares fit, nearest-point tooltip, auto domains/ticks. Demo: `ScatterDemo.vue` (kerb weight vs. fuel consumption, slug `scatter-demo`).
