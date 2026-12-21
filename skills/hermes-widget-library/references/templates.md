@@ -76,6 +76,10 @@ Types in `src/components/diagram/timing.ts`: `TimingSignal` (`id?`, `name`, `kin
 
 Props: `nodes` (`{ id, label?, x?, y? }`), `edges` (`{ id?, from, to, weight?, label? }`), `directed` (`true`), `nodeStates` (`NodeState`), `edgeStates` (`EdgeState`, keyed by `edgeKey(edge)` = `id` or `from->to`), `nodeBadges` (rendered inside node below label), `layout` (`auto`/`force`/`circle`/`manual`; deterministic force layout normalized to fill the panel, manual coordinates normalized 0–1), `mirror` (flip x), `height`, `label`. Node states: `idle`, `frontier`, `active` (accent fill + halo), `visited`, `path` (amber), `dimmed`. Edge states: `idle`, `active` (accent), `chosen` (amber), `rejected` (dashed rose), `dimmed`. Arrowheads, weight halo, compact below 480 px. Demo: `src/widgets/DijkstraDemo.vue` (7 nodes, 8 StepStage steps, ~430 px desktop / ~390 px mobile; export ~142 kB).
 
+## StateMachine (`src/components/diagram/StateMachine.vue`, `statemachine.ts`)
+
+Props: `states` (`MachineState`: `id`, `label?`, normalized `x?`/`y?`, `initial?`, `accepting?`), `transitions` (`MachineTransition`: `id?`, `from`, `to`, `label?`), `current` (active state id, solid accent fill), `stateStates` (`idle`/`active`/`visited`/`dimmed`), `transitionStates` (`idle`/`active`/`taken`/`dimmed`, keyed by `transitionKey` = `id` or `from->to`), `layout` (`auto`/`circle`/`manual`; ellipse arrangement around the stage, manual normalized 0–1), `height`, `label`. Curved self-loops with label above the arc, initial dot + entry arrow on the upper-left, optional double border, compact below 480 px. Demo: `src/widgets/StateMachineDemo.vue` (door lock controller, 4 states, 6 StepStage steps, denied self-loop, 444 px desktop / 389 px mobile; export ~138 kB).
+
 ## SequenceDiagram (`src/components/diagram/SequenceDiagram.vue`)
 
 ```ts

@@ -18,6 +18,7 @@ import ModularDeployment from './ModularDeployment.vue'
 import SequenceDemo from './SequenceDemo.vue'
 import TimingDemo from './TimingDemo.vue'
 import DijkstraDemo from './DijkstraDemo.vue'
+import StateMachineDemo from './StateMachineDemo.vue'
 import SvgSketch from './SvgSketch.vue'
 import ThreePlayground from './ThreePlayground.vue'
 
@@ -94,6 +95,12 @@ export const widgets: WidgetEntry[] = [
     title: 'Node Graph',
     lead: 'Dijkstra shortest path with animated steps',
     component: DijkstraDemo,
+  },
+  {
+    slug: 'state-machine-demo',
+    title: 'State Machine',
+    lead: 'Door lock states, transitions and a self-loop',
+    component: StateMachineDemo,
   },
   {
     slug: 'math-demo',

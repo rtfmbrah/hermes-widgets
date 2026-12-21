@@ -54,6 +54,7 @@ If unsure, give the short text answer and offer the visual as a next step.
 | Own data series, trends, comparison of measured data | `LinePlot.vue` | Define `series`, `xDomain`, `yDomain`, formatting yourself |
 | Categorical comparison, part-to-whole, grouped/stacked bars | `BarChart.vue` | `BarChartDemo.vue`; categories + series, grouped or stacked, hover tooltip |
 | Request/response flow, service calls, protocol between actors | `SequenceDiagram.vue` | `SequenceDemo.vue`; actors + typed call/reply messages, auto layout and wrapping |
+| State machines, FSM transitions, self-loops, protocol/lifecycle states | `StateMachine.vue` + `StepStage.vue` | `StateMachineDemo.vue`; `current`, `stateStates`, `transitionStates`, state labels and events |
 | Node-link graphs, BFS/DFS/Dijkstra, shortest-path steps | `NodeGraph.vue` + `StepStage.vue` | `DijkstraDemo.vue`; states via `nodeStates`/`edgeStates`, distances via `nodeBadges`, auto force layout (add `mirror` for left-to-right flow) |
 | Digital signals, buses, SPI/I2C/UART waveforms, clock edges | `TimingDiagram.vue` | `TimingDemo.vue`; data-driven bit/bus segments plus optional markers |
 | Equation, formula, derivation, algebra/calculus steps | `Formula.vue` / `Derivation.vue` | `MathDemo.vue`; `Formula` for one typeset equation, `Derivation` for numbered steps with notes; prefer chat Markdown math for a single short inline formula |
