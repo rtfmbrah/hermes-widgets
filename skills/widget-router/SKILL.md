@@ -49,6 +49,8 @@ If unsure, give the short text answer and offer the visual as a next step.
 | Free-form diagram, control loop, state machine, sketch with boxes/arrows/labels | `SvgStage.vue` | `SvgSketch.vue`; responsive SVG slot with `sg-*` classes |
 | Function plot, LaTeX input, integral/derivative, parameterized curve | `FunctionPlot.vue` | `LinePlot.vue` + `expression.ts`; editable by default, bake values in for an embed |
 | Own data series, trends, comparison of measured data | `LinePlot.vue` | Define `series`, `xDomain`, `yDomain`, formatting yourself |
+| Categorical comparison, part-to-whole, grouped/stacked bars | `BarChart.vue` | `BarChartDemo.vue`; categories + series, grouped or stacked, hover tooltip |
+| Request/response flow, service calls, protocol between actors | `SequenceDiagram.vue` | `SequenceDemo.vue`; actors + typed call/reply messages, auto layout and wrapping |
 | Compound interest, growth, rates and contributions | `CompoundInterest.vue` | Editable inputs + `LinePlot`; adapt for similar what-if calculators |
 | 3D object/model viewer, free inspect, rotate and zoom | `ThreePlayground.vue` or `ThreeScene.vue` with `controls="orbit"` | Default free OrbitControls; no `rotate-limit` |
 | Step-by-step "how X works" with ordered phases, ideally 3D | `StepStage.vue` + `ThreeScene.vue` | Copy `ExplainerDemo.vue` or `HandshakeDemo.vue`; limited orbit, full-width timeline |
@@ -59,7 +61,7 @@ If unsure, give the short text answer and offer the visual as a next step.
 
 ## Routing rules
 
-- **Simplest template that works.** Prefer `SvgStage`/`LinePlot` over `ThreeScene`; use 3D only when depth, silhouette, or spatial motion carries meaning.
+- **Simplest template that works.** Prefer `SvgStage`/`LinePlot`/`BarChart`/`SequenceDiagram` over `ThreeScene`; use 3D only when depth, silhouette, or spatial motion carries meaning. For request/response flows use `SequenceDiagram` unless a 3D explainer adds real value.
 - **Static for structure, animated for process.** Architecture and state diagrams stay static; use `StepStage` only when the explanation has an ordered sequence (typically 2–4 steps).
 - **Editable only when useful.** If the user wants to explore values, keep inputs; if values are illustrative, bake them in and remove controls (`EmbedDemos` pattern).
 - **Free orbit is the default for 3D viewers.** Pass `rotate-limit`, `pitch-limit`, `zoom-min`, `zoom-max` only to explainer demos; never to `ThreePlayground`/`EmbedDemos`.

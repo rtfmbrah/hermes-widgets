@@ -1,6 +1,6 @@
 # Hermes Widget Workshop
 
-Component library for the inline widgets Hermes renders in chat (ports & adapters diagrams, function plots, calculators, 3D explainers). Vue 3 + Vite + Tailwind v4 + shadcn-vue.
+Component library for the inline widgets Hermes renders in chat (ports & adapters diagrams, charts, sequence diagrams, function plots, calculators, 3D explainers). Vue 3 + Vite + Tailwind v4 + shadcn-vue.
 
 ## Agent skills
 
@@ -8,7 +8,7 @@ Repository-local skills describe how to use and extend the library:
 
 - `skills/widget-router/SKILL.md` — start here for any visualization request; decides whether plain text or a widget is appropriate and routes the request to the best template/component.
 - `skills/hermes-widget-library/SKILL.md` — repository map ("where to change what"), build/export/publish workflow, template summary, rules and pitfalls.
-- `skills/hermes-widget-library/references/templates.md` — props and tuning points for `LinePlot`, `FunctionPlot`, `CompoundInterest`, `ThreeScene`, `StepStage`, `SvgStage`, math/format helpers and theme tokens.
+- `skills/hermes-widget-library/references/templates.md` — props and tuning points for `LinePlot`, `BarChart`, `SequenceDiagram`, `FunctionPlot`, `CompoundInterest`, `ThreeScene`, `StepStage`, `SvgStage`, math/format helpers and theme tokens.
 - `skills/hermes-widget-library/references/explainers.md` — recipe for WebGL explainers with `StepStage` + `ThreeScene`.
 
 ## Commands
@@ -36,6 +36,8 @@ Showcase URL parameters: `?theme=dark&width=360&widget=modular-deployment`.
 New widgets build on these templates instead of re-implementing charts, 3D or math every time:
 
 - `src/components/chart/LinePlot.vue` – SVG line chart. Props: `series` (`{ name, color, points, area?, dashed?, width? }`), `xDomain`, `yDomain`, `includeZero`, `height`, `xTicks`, `yTicks`, `formatX`, `formatY`, `formatHoverX`, `formatHoverY`, `showLegend`, `hover`, `areaBase`. Nice tick steps, hover tooltip, ResizeObserver + `resize` listener.
+- `src/components/chart/BarChart.vue` – SVG bar chart, grouped or stacked. Props: `categories`, `series` (`{ name, color, values }`), `stacked`, `height`, `yDomain`, `includeZero`, `formatY`, `formatValue`, `showLegend`, `showValues`, `hover`, `label`. ResizeObserver-driven, hover tooltip with column highlight and per-series values, rounded outer corners only on stacked bars.
+- `src/components/diagram/SequenceDiagram.vue` – data-driven responsive SVG sequence diagram. Props: `actors` (`{ id, label, subtitle?, color? }`), `messages` (`{ from, to, label, detail?, kind?: 'call' | 'reply', dashed?, color? }`), `rowGap`, `label`. Wraps long labels, supports self-messages, auto-sizes height and measures text on canvas.
 - `src/components/three/ThreeScene.vue` – three.js host. Props: `height`, `cameraPosition`, `fov`, `controls: 'orbit' | 'none'`, `lights`, `autoRotate`, `background`, `bare`, `rotateLimit`, `pitchLimit`, `zoomMin`, `zoomMax`. Event `ready(api)` provides `{ scene, camera, renderer, controls, onFrame(cb), invalidate(), setAutoRotate(on), dispose() }`. Scene and controls live in the widget: `controls="none"` for custom control (sliders, pointer), `'orbit'` for a drag/zoom viewer. Default `'orbit'` is free OrbitControls (used by `ThreePlayground` and `EmbedDemos`). With `rotateLimit > 0` — only for explainer demos — the viewer uses a limited orbit instead: yaw and pitch stay within a small window around the initial view, drag past the limit meets rubber-band resistance, releasing springs back inside the window, and the wheel zooms between `zoomMin` and `zoomMax`. Extensible to games, model viewers or data visualisation.
 - `src/components/scrolly/StepStage.vue` – step-driven explainer template (Claude-artifact style). Props: `steps` (`{ label?, caption?, duration? }[]`), `autoplay`, `loop`, `interval`, `aspect`, `height`, `showControls`, `ariaLabel`. Event `change(index)`; scoped slot `{ index, step, progress, playing, count }`. Renders title/caption overlays and a full-width scrubber timeline with play/pause, previous/next, a step counter and keyboard controls (←/→/Space). The timeline can be clicked or dragged to seek across all steps. Captions move below the stage under 480 px via a container query.
 - `src/lib/math/expression.ts` – `compileExpression(text)` parses plain math and LaTeX (`\frac{}{}`, `\sqrt{}`, `\sin`, `^`, `\cdot`, `\left(… )` …) into `{ ok, evaluate(x), error }`.
@@ -45,7 +47,7 @@ New widgets build on these templates instead of re-implementing charts, 3D or ma
 - `compileExpression` additionally supports `si(x)` / `\mathrm{Si}(x)` and integrals with a variable upper bound such as `\int_{0}^{x} \frac{\sin(t)}{t}\,dt`.
 - `ThreeScene` exposes `scene`, `camera` and `renderer` through `ready(api)`: custom lights, meshes and textures (e.g. procedurally drawn `THREE.CanvasTexture` or embedded data URIs) belong in the widget; the template only supplies the stage, lights and camera controls.
 
-Example widgets using these blocks: `FunctionPlot.vue`, `CompoundInterest.vue`, `ThreePlayground.vue`, `SvgSketch.vue`, `EmbedDemos.vue`, `ExplainerDemo.vue` (monolith to microservices) and `HandshakeDemo.vue` (TCP handshake with animated packets), both WebGL explainers built on `ThreeScene` + `StepStage`.
+Example widgets using these blocks: `FunctionPlot.vue`, `BarChartDemo.vue` (grouped/stacked revenue chart with toggle), `SequenceDemo.vue` (checkout sequence across four services), `CompoundInterest.vue`, `ThreePlayground.vue`, `SvgSketch.vue`, `EmbedDemos.vue`, `ExplainerDemo.vue` (monolith to microservices) and `HandshakeDemo.vue` (TCP handshake with animated packets), both WebGL explainers built on `ThreeScene` + `StepStage`.
 
 ## Widget rules
 

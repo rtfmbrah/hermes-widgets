@@ -39,7 +39,9 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 |---|---|
 | Add or edit a concrete widget | `src/widgets/<PascalName>.vue` |
 | Register a widget in the showcase | `src/widgets/registry.ts` (`slug`, `title`, `lead`, `component`) |
-| Chart template (series, axes, hover, zero line) | `src/components/chart/LinePlot.vue` |
+| Line chart template (series, axes, hover, zero line) | `src/components/chart/LinePlot.vue` |
+| Bar chart template (grouped/stacked, hover tooltip) | `src/components/chart/BarChart.vue` |
+| Sequence diagram template (actors, lifelines, replies) | `src/components/diagram/SequenceDiagram.vue` |
 | Function plot widget (editable LaTeX/plain math) | `src/widgets/FunctionPlot.vue` + `src/lib/math/expression.ts` |
 | Compound-interest calculator | `src/widgets/CompoundInterest.vue` |
 | 3D scene template (lights, camera, orbit controls) | `src/components/three/ThreeScene.vue` + `src/components/three/types.ts` |
@@ -54,7 +56,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Showcase shell and layout | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
 | Single-file export script | `scripts/export-widget.mjs` |
 
-Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
+Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
 
 ## Build a new widget
 
@@ -69,6 +71,8 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `Compo
 ## Templates at a glance
 
 - **`LinePlot`** — series chart: `series` (`name`, `color`, `points`), `xDomain`, `yDomain`, `includeZero`, `height`, `formatX`, `formatY`, hover. Uses `ResizeObserver`; verify narrow layouts by loading fresh at 360 px.
+- **`BarChart`** — categorical bars: `categories`, `series` (`name`, `color`, `values`), `stacked`, `height`, `yDomain`, `includeZero`, `formatY`, `formatValue`, `showLegend`, `showValues`, `hover`, `label`. Handles negative values, wraps category labels, hover column highlight + tooltip, only outer stacked corners rounded. Copy `BarChartDemo.vue` for a grouped/stacked toggle.
+- **`SequenceDiagram`** — ordered interactions between actors: `actors` (`id`, `label`, `subtitle`, `color`), `messages` (`from`, `to`, `label`, `detail`, `kind: 'call' | 'reply'`, `dashed`, `color`), `rowGap`, `label`. Auto layout and height, label wrapping, self-message loops, request/reply legend belongs in the widget (see `SequenceDemo.vue`).
 - **`FunctionPlot`** — wraps `LinePlot` + `expression.ts`; accepts LaTeX like `\sin(x)`, `\int_{0}^{x} \sin(t)\,dt`, `\mathrm{Si}(x)`, constants like `\pi`. Editable inputs by default; fixed embedding via `editable=false`, `showHeader=false` and `curves`/`xMin`/`xMax`/`height`.
 - **`CompoundInterest`** — starting capital, monthly contribution, rate and term inputs plus chart; copy its input + chart layout for similar calculators.
 - **`ThreeScene`** — WebGL host: `height`, `camera-position`, `fov`, `lights`, `controls: 'orbit' | 'none'`, `bare`, `autoRotate`, and `@ready` giving `{ scene, camera, renderer, element, onFrame, invalidate, dispose }`. Default orbit is free (drag rotate + wheel zoom). For explainer scenes only, pass `rotate-limit` (> 0 rad), `pitch-limit`, `zoom-min`, `zoom-max` for damped limited orbit with rubber-band spring-back. With `bare` + `height="100%"`, the parent must have real height.

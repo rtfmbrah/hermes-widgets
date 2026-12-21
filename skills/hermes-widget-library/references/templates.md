@@ -30,6 +30,49 @@ interface PlotSeries {
 
 The SVG width comes from a `ResizeObserver`; leave the host flexible (`w-full`). Do not set a fixed width. To adjust plot padding edit `pad` (`l/r/t/b`); to change tick density edit the defaults.
 
+## BarChart (`src/components/chart/BarChart.vue`)
+
+```ts
+interface BarSeries {
+  name?: string
+  color?: string
+  values: ReadonlyArray<number>
+}
+```
+
+| Prop | Default | Notes |
+|---|---|---|
+| `categories` | required | X-axis labels; wrapped up to multiple lines when narrow |
+| `series` | required | One or more series; each value array aligns with `categories` |
+| `stacked` | `false` | Stack per category instead of side-by-side groups |
+| `height` | `210` | Total SVG height in px (including axes, excluding legend) |
+| `yDomain` | auto | `[min, max]`; auto includes zero and nice ticks |
+| `includeZero` | `true` | Pins baseline for all-positive/all-negative data |
+| `formatY`, `formatValue` | `formatNumber(v, 2)` | Axis ticks vs hover/value labels |
+| `showLegend` | `true` | Shows named series below the chart |
+| `showValues` | `false` | Draws values above bars (stacked: totals) |
+| `hover` | `true` | Column highlight and tooltip |
+| `label` | `'Bar chart'` | aria-label / SVG title |
+
+Colors come from `series[i].color`, otherwise the built-in 5-color palette. For negative bars the baseline is zero; interior stacked segments stay square, only outer ends are rounded. Host is flexible (`w-full`); width comes from a `ResizeObserver`. See `src/widgets/BarChartDemo.vue` for the grouped/stacked `ToggleGroup`.
+
+## SequenceDiagram (`src/components/diagram/SequenceDiagram.vue`)
+
+```ts
+interface SequenceActor { id: string; label: string; subtitle?: string; color?: string }
+interface SequenceMessage {
+  from: string
+  to: string
+  label: string
+  detail?: string
+  kind?: 'call' | 'reply'
+  dashed?: boolean
+  color?: string
+}
+```
+
+Props: `actors`, `messages`, `rowGap` (`10`), `label` (`'Sequence diagram'`). Height is computed from wrapped labels and rows; host width comes from a `ResizeObserver`. `kind: 'reply'` (or `dashed: true`) draws a dashed muted arrow; calls are solid accent. `from === to` draws a self-message loop. Labels and details wrap to the space between lifelines; details render below the arrow. Keep actor labels short and place the optional Request/Reply legend in the widget, as in `src/widgets/SequenceDemo.vue`.
+
 ## FunctionPlot (`src/widgets/FunctionPlot.vue`)
 
 Props: `curves?: Array<{ expr: string; color?: string; name?: string }>`, `xMin?: string`, `xMax?: string`, `editable?: boolean` (default `true`), `showHeader?: boolean` (default `true`), `height?: number` (default `210`).

@@ -1,4 +1,5 @@
 import type { Component } from 'vue'
+import BarChartDemo from './BarChartDemo.vue'
 import CompoundInterest from './CompoundInterest.vue'
 import EmbedDemos from './EmbedDemos.vue'
 import ExplainerDemo from './ExplainerDemo.vue'
@@ -6,6 +7,7 @@ import FunctionPlot from './FunctionPlot.vue'
 import HandshakeDemo from './HandshakeDemo.vue'
 import HexPortsDiagram from './HexPortsDiagram.vue'
 import ModularDeployment from './ModularDeployment.vue'
+import SequenceDemo from './SequenceDemo.vue'
 import SvgSketch from './SvgSketch.vue'
 import ThreePlayground from './ThreePlayground.vue'
 
@@ -36,10 +38,22 @@ export const widgets: WidgetEntry[] = [
     component: FunctionPlot,
   },
   {
+    slug: 'bar-chart-demo',
+    title: 'Bar Chart',
+    lead: 'Grouped or stacked bars with hover details',
+    component: BarChartDemo,
+  },
+  {
     slug: 'compound-interest',
     title: 'Compound Interest',
     lead: 'Starting capital, contribution, rate and term',
     component: CompoundInterest,
+  },
+  {
+    slug: 'sequence-demo',
+    title: 'Sequence Diagram',
+    lead: 'Actors, lifelines and typed messages',
+    component: SequenceDemo,
   },
   {
     slug: 'three-playground',
