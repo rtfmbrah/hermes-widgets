@@ -42,7 +42,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Line chart template (series, axes, hover, zero line) | `src/components/chart/LinePlot.vue` |
 | Bar chart template (grouped/stacked, hover tooltip) | `src/components/chart/BarChart.vue` |
 | Sequence diagram template (actors, lifelines, replies) | `src/components/diagram/SequenceDiagram.vue` |
-| Formula renderer (KaTeX), derivation list, 2×2 matrix plot | `src/components/math/Formula.vue`, `src/components/math/Derivation.vue`, `src/components/math/MatrixTransform.vue` |
+| Math templates: formula, derivation, 2×2 matrix, vector field | `src/components/math/Formula.vue`, `src/components/math/Derivation.vue`, `src/components/math/MatrixTransform.vue`, `src/components/math/VectorField.vue` |
 | Trimmed KaTeX CSS (woff2 only) + refresh script | `src/assets/katex.css`, `scripts/trim-katex-css.mjs` |
 | Function plot widget (editable LaTeX/plain math) | `src/widgets/FunctionPlot.vue` + `src/lib/math/expression.ts` |
 | Compound-interest calculator | `src/widgets/CompoundInterest.vue` |
@@ -58,7 +58,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Showcase shell and layout | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
 | Single-file export script | `scripts/export-widget.mjs` |
 
-Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
+Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
 
 ## Build a new widget
 
@@ -73,6 +73,7 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathD
 ## Templates at a glance
 
 - **`LinePlot`** — series chart: `series` (`name`, `color`, `points`), `xDomain`, `yDomain`, `includeZero`, `height`, `formatX`, `formatY`, hover. Uses `ResizeObserver`; verify narrow layouts by loading fresh at 360 px.
+- **`VectorField`** — direction/phase portrait: callbacks `dx`, `dy`, domains, `v-model:seeds`, `interactive`, `maxTrajectories`, `density`, `steps`, `stepSize`, `xLabel`, `yLabel`. Draws arrows + forward/backward trajectories, click adds a seed. Demo: `VectorFieldDemo.vue` (damped pendulum, slug `vector-field-demo`; Reset button).
 - **`MatrixTransform`** — 2×2 linear map: `matrix` (`[a,b,c,d]` row-major), `range` (`3`), `label`. Shows grid, unit square, basis vectors; determinant sign colours. Demo: `MatrixDemo.vue` (four sliders, live KaTeX matrix and determinant badge).
 - **`Formula` / `Derivation`** — KaTeX typesetting. `Formula`: `tex`, `inline`, `align` (`'center' | 'left'`); `Derivation`: `steps` (`{ tex, note? }`), `active`, `start`, `label`. `Derivation` also takes `reveal` (visible step count) for one-by-one animated playback; `MathDemo.vue` autoplays with prev/next, pause and replay controls (~775 kB export including fonts). Import `@/assets/katex.css` (woff2-only); rerun `node scripts/trim-katex-css.mjs` after upgrading `katex`.
 - **`BarChart`** — categorical bars: `categories`, `series` (`name`, `color`, `values`), `stacked`, `height`, `yDomain`, `includeZero`, `formatY`, `formatValue`, `showLegend`, `showValues`, `hover`, `label`. Handles negative values, wraps category labels, hover column highlight + tooltip, only outer stacked corners rounded. Copy `BarChartDemo.vue` for a grouped/stacked toggle.

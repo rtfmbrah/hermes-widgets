@@ -89,6 +89,10 @@ Props: `steps` (required), `active` (`number | null`, default `null`), `start` (
 
 Props: `matrix` (required, `[a, b, c, d]` row-major: `[[a, b], [c, d]]`), `range` (`3`, half-width of the plotted grid in units), `label` (accessible description). Draws a responsive SVG with the original grid, the mapped integer grid, the original unit square (dashed) and its image (filled), the transformed basis vectors `e₁′` (accent) and `e₂′` (green), and colours the image square by determinant sign: accent > 0, amber < 0, red ≈ 0. Pair with `Slider` controls in a widget; `src/widgets/MatrixDemo.vue` shows the 2×2 slider grid, live KaTeX matrix readout and determinant badge. Keep the plot around 220–230 px wide and use a container-query breakpoint to stack controls below 560 px.
 
+## VectorField (`src/components/math/VectorField.vue`)
+
+Props: `dx` and `dy` (required, `(x, y) => number`), `xDomain` / `yDomain` (`[-3, 3]` / `[-2, 2]`), `seeds` (`[x, y][]`, use `v-model:seeds`), `interactive` (`true`; pointerdown adds a seed converted through the SVG bounds), `maxTrajectories` (`6`; oldest seeds drop), `density` (`[10, 7]` arrows across each axis), `steps` (`260`; forward count, backward uses 65 %), `stepSize` (`0.03`, in domain units along the normalized field), `xLabel`, `yLabel`, `label`. Draws grid, axes, directional arrows scaled by `tanh` magnitude, forward/backward trajectories (palette: accent, green, amber, blue, pink), seed dots and an equilibrium dot at the origin. Non-square domains keep arrow angles correct via separate x/y scale factors. Demo: `src/widgets/VectorFieldDemo.vue` (damped pendulum, two initial seeds, Reset button). Keep the SVG width around 420 px max; it scales to ~360 px mobile cleanly (~383 px tall desktop, ~356 px mobile).
+
 ## FunctionPlot (`src/widgets/FunctionPlot.vue`)
 
 Props: `curves?: Array<{ expr: string; color?: string; name?: string }>`, `xMin?: string`, `xMax?: string`, `editable?: boolean` (default `true`), `showHeader?: boolean` (default `true`), `height?: number` (default `210`).
