@@ -55,7 +55,10 @@ function toggle() {
 
 <template>
   <div v-if="card" class="w-full" :aria-label="label">
-    <div class="rounded-xl border border-border bg-card p-3">
+    <div class="fc-deck">
+      <div class="fc-under fc-under-far" aria-hidden="true" />
+      <div class="fc-under fc-under-near" aria-hidden="true" />
+      <div class="fc-card">
       <div class="flex min-h-[18px] items-center justify-between gap-2">
         <span
           v-if="card.tag"
@@ -96,6 +99,7 @@ function toggle() {
         <div v-else class="flex min-h-[82px] @min-[480px]:min-h-[52px] items-center justify-center text-[11.5px] text-muted-foreground">
           Answer hidden
         </div>
+      </div>
       </div>
     </div>
 
@@ -142,6 +146,43 @@ function toggle() {
 </template>
 
 <style scoped>
+.fc-deck {
+  position: relative;
+  margin: 0 11px 11px 0;
+}
+
+.fc-under {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--h-bd);
+  border-radius: 16px;
+  pointer-events: none;
+  transform-origin: 65% 100%;
+}
+
+.fc-under-far {
+  background: color-mix(in oklab, var(--h-acc) 20%, var(--h-panel));
+  opacity: 0.66;
+  transform: translate(8px, 8px) rotate(2.6deg);
+}
+
+.fc-under-near {
+  background: color-mix(in oklab, var(--h-acc) 8%, var(--h-panel));
+  opacity: 0.95;
+  transform: translate(4px, 4px) rotate(1.3deg);
+}
+
+.fc-card {
+  position: relative;
+  border: 1px solid var(--h-bd);
+  border-radius: 16px;
+  background: var(--h-panel);
+  padding: 12px;
+  box-shadow:
+    0 2px 3px color-mix(in oklab, var(--h-fg) 10%, transparent),
+    0 14px 26px -16px color-mix(in oklab, var(--h-fg) 64%, transparent);
+}
+
 .fc-swap {
   animation: fc-swap-in 0.18s ease both;
 }
