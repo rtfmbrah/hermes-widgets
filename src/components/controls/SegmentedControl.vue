@@ -1,8 +1,9 @@
 <script setup lang="ts" generic="T extends string">
+import type { Component } from 'vue'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 const props = defineProps<{
-  options: ReadonlyArray<{ value: T; label: string }>
+  options: ReadonlyArray<{ value: T; label: string; icon?: Component }>
   modelValue: T
   ariaLabel?: string
 }>()
@@ -31,8 +32,19 @@ function onUpdate(value: unknown) {
       v-for="option in options"
       :key="option.value"
       :value="option.value"
+      :aria-label="option.label"
+      :title="option.label"
+      :class="option.icon ? 'text-muted-foreground data-[state=on]:text-foreground' : undefined"
     >
-      {{ option.label }}
+      <component
+        :is="option.icon"
+        v-if="option.icon"
+        class="size-3.5 shrink-0"
+        aria-hidden="true"
+      />
+      <template v-else>
+        {{ option.label }}
+      </template>
     </ToggleGroupItem>
   </ToggleGroup>
 </template>
