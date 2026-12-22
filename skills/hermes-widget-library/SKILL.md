@@ -17,7 +17,13 @@ metadata:
 
 Reusable Vue 3 + Vite + Tailwind v4 + shadcn-vue (reka-nova) components for inline HTML widgets in Hermes chats. Every widget is built as one standalone HTML file (inlined JS/CSS via `vite-plugin-singlefile`) and attached to a reply with `::preview{file="..."}`.
 
-Use `widget-router` first to decide whether a widget is needed and which template fits. This skill covers how to build, change, verify and publish it. Everything in the repo is English: identifiers, comments, errors, README, aria labels and visible UI copy.
+Use `widget-router` first to decide whether a widget is needed and which template fits. This skill covers both **library work** (adding or changing reusable templates in this repo) and **derived chat widgets** (temporary one-off visuals composed from the existing templates outside this repo). Everything in the repo is English: identifiers, comments, errors, README, aria labels and visible UI copy.
+
+## Derived chat widgets vs library changes
+
+- **Default for a chat visual request: derived widget.** Do not add a new template, demo, registry entry or doc line to `hermes-widgets` for a one-off request. Compose from existing templates, keep source temporary outside the repo (e.g. `~/.hermes/cache/scratch/derived/<slug>/` with `Widget.vue` as entry), build a standalone HTML into `~/.hermes/widgets/<slug>.html`, and leave the repo clean.
+- On Hermes Agent machines, the reusable templates are snapshotted in `~/.hermes/widget-lib` (`src/components`, `src/lib`, `src/composables`, `src/assets` + `node_modules`; no showcase/widgets source). Build locally with `node ~/.hermes/widget-lib/scripts/build-derived.mjs <source-dir> <slug>` — no repo checkout and no `src` on Mirza's PC required. Only refresh that snapshot when library templates change intentionally.
+- **Library change only when explicitly requested:** add/change a reusable template or showcase demo in this repo, update registry/docs, run checks, commit. If unsure whether something is derived or reusable library work, keep it derived and temporary; Mirza will say when he wants it in the library.
 
 ## Quick commands
 
@@ -78,7 +84,9 @@ Exports land in `dist/widgets/<slug>.html`. The showcase runs at `http://localho
 
 Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `DijkstraDemo`, `StateMachineDemo`, `PipelineDemo`, `MemoryDemo`, `FlashcardsDemo`, `GanttDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `HtmlViewDemo`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`, `MoleculeDemo`.
 
-## Build a new widget
+## Add or change a library widget
+
+Only do this when Mirza explicitly asks for a reusable library template/demo. For a one-off chat visual use the derived-widget workflow above instead.
 
 1. Route the request with `widget-router`; if it is not visual, skip the widget.
 2. Create `src/widgets/<PascalName>.vue` with root `<div class="hw-scope hw-widget">` and a demo header using `.hw-title` and `.hw-lead` (all shared classes live in `src/assets/index.css`). Use semantic Tailwind tokens (`text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, `bg-secondary`), shadcn-vue `Button` + Lucide icons, `Formula` for math, and the existing chart/diagram templates already in the repo. Avoid portaled shadcn components (Select, Tooltip, Popover) — they leave `.hw-scope` and lose the `--h-*` variables.

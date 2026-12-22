@@ -14,6 +14,14 @@ Keep these skills and references in sync when adding a template, changing public
 
 Vue 3 + Vite + Tailwind CSS v4 + shadcn-vue (reka-nova) + three.js. The dev showcase runs in the browser; each widget in `src/widgets/*.vue` is registered in `src/widgets/registry.ts` and exported by `scripts/export-widget.mjs` as one standalone HTML file into `dist/widgets/<slug>.html` using `vite-plugin-singlefile`. That HTML is what Hermes shows inline in chat.
 
+## Library widgets vs derived chat widgets
+
+This repository is the reusable component library. One-off visuals requested in chat do not belong here.
+
+- **Library work:** only when Mirza explicitly asks for a reusable template, demo, registry entry or docs change, edit this repo, add the shared template/demo in `src/`, update registry/docs, verify with `pnpm typecheck` and `pnpm export`, and commit. Reusable templates live in `src/components/`; showcase demos live in `src/widgets/`.
+- **Derived chat widgets (default):** do **not** modify this repo, registry, skills or README. Compose the requested visual from the existing templates only, keep temporary source outside the repository (for that chat only), build a standalone HTML and attach it with `::preview`. Leave this checkout read-only and `git status` clean.
+- The library exists so an agent can derive one-off widgets from its templates without editing the library source and without needing this repository on Mirza's PC. On Hermes Agent machines the agent-side template snapshot lives in `~/.hermes/widget-lib`; build derived widgets with `node ~/.hermes/widget-lib/scripts/build-derived.mjs <source-dir> <slug>` (source folder contains `Widget.vue`; the snapshot copies only `src/components`, `src/lib`, `src/composables`, `src/assets` and `node_modules`). Do not merge a derived component back into the library unless explicitly asked.
+
 ## Commands
 
 ```bash
@@ -72,7 +80,7 @@ If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-t
 - **Comments:** keep code comment-free except short end-of-line notes for magic numbers.
 - **Keep `src/assets/index.css` sources intact:** `@source "../widgets"`, `@source "../showcase"`, `@source "../components"`. After `pnpm dlx shadcn-vue add ...`, strip any injected Google Fonts import and re-check those `@source` lines; exports must not contain `fonts.googleapis`.
 
-## Definition of done for a widget
+## Definition of done for a library widget
 
 - [ ] Router decision made (`skills/widget-router`): widget is justified and uses the simplest fitting template.
 - [ ] Widget file + `registry.ts` entry created; slug matches the kebab-case export filename.
@@ -81,6 +89,13 @@ If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-t
 - [ ] Screenshots checked with vision (text legible, no overlaps/clipping, all English).
 - [ ] Exported HTML copied to the Hermes widgets directory and attached to the reply with `::preview{file="<absolute path>.html"}` on its own line.
 - [ ] Skills/references updated if a template, prop, rule or example changed.
+
+## Definition of done for a derived chat widget
+
+- [ ] Built only from existing templates; no new template, demo, registry entry or doc change in this repo.
+- [ ] Temporary source stays outside this repository; `git status` in this repo is clean.
+- [ ] Standalone HTML verified at 960 px and 360 px (no overflow, no scrollbar, height within budget) and checked with vision.
+- [ ] Reply attaches the exported HTML with `::preview{file="<absolute path>.html"}` on its own line.
 
 ## Publishing notes
 
