@@ -15,6 +15,7 @@ const props = withDefaults(defineProps<{
 
 const index = ref(0)
 const revealed = ref(false)
+const direction = ref<'next' | 'prev'>('next')
 
 watch(
   () => [props.cards.length, props.startIndex] as const,
@@ -31,10 +32,12 @@ const canPrev = computed(() => props.cards.length > 1 && (props.wrap || index.va
 const canNext = computed(() => props.cards.length > 1 && (props.wrap || index.value < props.cards.length - 1))
 const progress = computed(() => props.cards.length ? ((index.value + 1) / props.cards.length) * 100 : 0)
 const counter = computed(() => `${index.value + 1} / ${props.cards.length}`)
+const transitionName = computed(() => direction.value === 'next' ? 'deck-next' : 'deck-prev')
 
 function prev() {
   const n = props.cards.length
   if (n < 2) return
+  direction.value = 'prev'
   if (index.value > 0) index.value -= 1
   else if (props.wrap) index.value = n - 1
   revealed.value = false
@@ -43,6 +46,7 @@ function prev() {
 function next() {
   const n = props.cards.length
   if (n < 2) return
+  direction.value = 'next'
   if (index.value < n - 1) index.value += 1
   else if (props.wrap) index.value = 0
   revealed.value = false
@@ -54,59 +58,82 @@ function toggle() {
 </script>
 
 <template>
-  <div v-if="card" class="w-full" :aria-label="label">
+  <div v-if="card" class="fc-root" :aria-label="label">
     <div class="fc-deck">
       <div class="fc-under fc-under-far" aria-hidden="true" />
       <div class="fc-under fc-under-near" aria-hidden="true" />
-      <div class="fc-card">
-      <div class="flex min-h-[18px] items-center justify-between gap-2">
-        <span
-          v-if="card.tag"
-          class="inline-flex items-center rounded-full bg-[color-mix(in_oklab,var(--h-acc)_12%,transparent)] px-2 py-0.5 text-[10px] font-medium text-[color-mix(in_oklab,var(--h-acc)_90%,var(--h-fg))]"
-        >
-          {{ card.tag }}
-        </span>
-        <span v-else />
-        <span class="text-[10.5px] tabular-nums text-muted-foreground">{{ counter }}</span>
-      </div>
 
-      <div class="mt-2 h-1 w-full overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--h-fg)_18%,transparent)]" aria-hidden="true">
-        <div
-          class="h-full rounded-full bg-[var(--h-acc)] transition-[width] duration-300 ease-out"
-          :style="{ width: `${progress}%` }"
-        />
-      </div>
+      <div class="fc-stage">
+        <Transition :name="transitionName" mode="out-in">
+          <div :key="card.id" class="fc-card-wrap">
+            <div class="fc-card-3d" :class="{ 'fc-flipped': revealed }">
+              <div class="fc-face fc-front" :aria-hidden="revealed">
+                <div class="flex min-h-[18px] items-center justify-between gap-2">
+                  <span
+                    v-if="card.tag"
+                    class="inline-flex items-center rounded-full bg-[color-mix(in_oklab,var(--h-acc)_12%,transparent)] px-2 py-0.5 text-[10px] font-medium text-[color-mix(in_oklab,var(--h-acc)_90%,var(--h-fg))]"
+                  >
+                    {{ card.tag }}
+                  </span>
+                  <span v-else />
+                  <span class="text-[10.5px] tabular-nums text-muted-foreground">{{ counter }}</span>
+                </div>
 
-      <div :key="card.id" class="fc-swap mt-3 min-h-[78px] @min-[480px]:min-h-[64px]">
-        <div class="text-[14px] leading-snug font-semibold text-foreground">
-          {{ card.front }}
-        </div>
-        <div v-if="card.hint" class="mt-1 text-[11px] leading-snug text-muted-foreground">
-          {{ card.hint }}
-        </div>
-      </div>
+                <div class="fc-progress" aria-hidden="true">
+                  <div class="fc-progress-fill" :style="{ width: `${progress}%` }" />
+                </div>
 
-      <div
-        class="mt-2 min-h-[104px] @min-[480px]:min-h-[74px] rounded-lg border px-3 py-2.5 transition-colors duration-200"
-        :class="revealed
-          ? 'border-[color-mix(in_oklab,var(--h-acc)_42%,var(--h-bd))] bg-[color-mix(in_oklab,var(--h-acc)_7%,transparent)]'
-          : 'border-dashed border-border bg-background/40'"
-        aria-live="polite"
-      >
-        <div v-if="revealed" class="fc-reveal text-[12.5px] leading-relaxed text-foreground">
-          {{ card.back }}
-        </div>
-        <div v-else class="flex min-h-[82px] @min-[480px]:min-h-[52px] items-center justify-center text-[11.5px] text-muted-foreground">
-          Answer hidden
-        </div>
-      </div>
+                <div class="flex min-h-0 flex-1 flex-col justify-center py-2">
+                  <div class="fc-side-label">
+                    Question
+                  </div>
+                  <div class="mt-1 text-[14px] leading-snug font-semibold text-foreground">
+                    {{ card.front }}
+                  </div>
+                  <div v-if="card.hint" class="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+                    {{ card.hint }}
+                  </div>
+                </div>
+              </div>
+
+              <div class="fc-face fc-back" :aria-hidden="!revealed" aria-live="polite">
+                <div class="flex min-h-[18px] items-center justify-between gap-2">
+                  <span
+                    v-if="card.tag"
+                    class="inline-flex items-center rounded-full bg-[color-mix(in_oklab,var(--h-acc)_14%,transparent)] px-2 py-0.5 text-[10px] font-medium text-[color-mix(in_oklab,var(--h-acc)_90%,var(--h-fg))]"
+                  >
+                    {{ card.tag }}
+                  </span>
+                  <span v-else />
+                  <span class="text-[10.5px] tabular-nums text-muted-foreground">{{ counter }}</span>
+                </div>
+
+                <div class="fc-progress" aria-hidden="true">
+                  <div class="fc-progress-fill" :style="{ width: `${progress}%` }" />
+                </div>
+
+                <div class="flex min-h-0 flex-1 flex-col justify-center py-2">
+                  <div class="text-[10.5px] leading-snug text-muted-foreground">
+                    {{ card.front }}
+                  </div>
+                  <div class="fc-side-label mt-2">
+                    Answer
+                  </div>
+                  <div class="mt-1 text-[12.5px] leading-relaxed text-foreground">
+                    {{ card.back }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Transition>
       </div>
     </div>
 
-    <div class="mt-2 flex items-center justify-between gap-2">
+    <div class="fc-controls">
       <button
         type="button"
-        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
+        class="fc-nav"
         aria-label="Previous card"
         :disabled="!canPrev"
         @click="prev"
@@ -118,7 +145,7 @@ function toggle() {
 
       <button
         type="button"
-        class="inline-flex h-9 flex-1 max-w-[240px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[11.5px] font-medium text-foreground transition-colors hover:bg-secondary/60"
+        class="fc-toggle"
         :aria-pressed="revealed"
         @click="toggle"
       >
@@ -132,7 +159,7 @@ function toggle() {
 
       <button
         type="button"
-        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
+        class="fc-nav"
         aria-label="Next card"
         :disabled="!canNext"
         @click="next"
@@ -146,9 +173,17 @@ function toggle() {
 </template>
 
 <style scoped>
+.fc-root {
+  width: 100%;
+  max-width: 344px;
+  margin: 0 auto;
+}
+
 .fc-deck {
   position: relative;
-  margin: 0 11px 11px 0;
+  width: calc(100% - 9px);
+  max-width: 335px;
+  margin: 0 auto 8px;
 }
 
 .fc-under {
@@ -162,54 +197,160 @@ function toggle() {
 
 .fc-under-far {
   background: color-mix(in oklab, var(--h-acc) 20%, var(--h-panel));
-  opacity: 0.66;
-  transform: translate(8px, 8px) rotate(2.6deg);
+  opacity: 0.7;
+  transform: translate(7px, 7px) rotate(2.6deg);
 }
 
 .fc-under-near {
   background: color-mix(in oklab, var(--h-acc) 8%, var(--h-panel));
   opacity: 0.95;
-  transform: translate(4px, 4px) rotate(1.3deg);
+  transform: translate(3.5px, 3.5px) rotate(1.3deg);
 }
 
-.fc-card {
+.fc-stage {
   position: relative;
+  z-index: 1;
+  perspective: 1100px;
+}
+
+.fc-card-wrap {
+  position: relative;
+}
+
+.fc-card-3d {
+  position: relative;
+  width: 100%;
+  height: 228px;
+  transform-style: preserve-3d;
+  transition: transform 0.52s cubic-bezier(0.2, 0.72, 0.2, 1);
+}
+
+.fc-flipped {
+  transform: rotateY(180deg);
+}
+
+.fc-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  overflow: hidden;
   border: 1px solid var(--h-bd);
   border-radius: 16px;
   background: var(--h-panel);
-  padding: 12px;
   box-shadow:
     0 2px 3px color-mix(in oklab, var(--h-fg) 10%, transparent),
     0 14px 26px -16px color-mix(in oklab, var(--h-fg) 64%, transparent);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
-.fc-swap {
-  animation: fc-swap-in 0.18s ease both;
+.fc-back {
+  border-color: color-mix(in oklab, var(--h-acc) 42%, var(--h-bd));
+  background: color-mix(in oklab, var(--h-acc) 7%, var(--h-panel));
+  transform: rotateY(180deg);
 }
 
-.fc-reveal {
-  animation: fc-reveal-in 0.18s ease both;
+.fc-progress {
+  height: 4px;
+  width: 100%;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--h-fg) 18%, transparent);
 }
 
-@keyframes fc-swap-in {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.fc-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--h-acc);
+  transition: width 0.3s ease-out;
 }
 
-@keyframes fc-reveal-in {
-  from {
-    opacity: 0;
-    transform: translateY(2px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.fc-side-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--h-acc) 90%, var(--h-fg));
+}
+
+.fc-controls {
+  display: flex;
+  width: calc(100% - 9px);
+  max-width: 335px;
+  margin: 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fc-nav,
+.fc-toggle {
+  display: inline-flex;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--h-bd);
+  border-radius: 999px;
+  background: var(--h-panel);
+  color: var(--h-fg);
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.fc-nav {
+  width: 36px;
+  flex-shrink: 0;
+  color: var(--h-mut);
+}
+
+.fc-nav:hover:not(:disabled),
+.fc-toggle:hover {
+  background: color-mix(in oklab, var(--h-fg) 8%, var(--h-panel));
+  color: var(--h-fg);
+}
+
+.fc-nav:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.fc-toggle {
+  flex: 1;
+  max-width: 196px;
+  gap: 6px;
+  padding: 0 14px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.deck-next-leave-active,
+.deck-prev-leave-active {
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.9, 0.45);
+}
+
+.deck-next-leave-to {
+  transform: translate(-108%, 22px) rotate(-15deg);
+}
+
+.deck-prev-leave-to {
+  transform: translate(108%, 22px) rotate(15deg);
+}
+
+.deck-next-enter-active,
+.deck-prev-enter-active {
+  transition: transform 0.28s cubic-bezier(0.2, 0.75, 0.25, 1), opacity 0.16s ease-out;
+}
+
+.deck-next-enter-from {
+  opacity: 0;
+  transform: translate(8px, 12px) rotate(2.4deg) scale(0.95);
+}
+
+.deck-prev-enter-from {
+  opacity: 0;
+  transform: translate(-26%, 12px) rotate(-8deg) scale(0.95);
 }
 </style>

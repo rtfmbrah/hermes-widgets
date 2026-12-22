@@ -36,12 +36,12 @@ const cards: Flashcard[] = [
 
 <template>
   <div class="hw-scope @container p-4 pb-3">
-    <div class="min-w-0">
+    <div class="min-w-0 text-center">
       <h2 class="text-[15px] font-semibold">
         Operating Systems Flashcards
       </h2>
       <p class="mt-0.5 text-xs text-muted-foreground">
-        Reveal one card at a time and cycle through the deck
+        Show answer flips the card; arrows move it through the deck
       </p>
     </div>
 

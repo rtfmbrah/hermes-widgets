@@ -183,7 +183,7 @@ For free 3D scenes copy `ThreePlayground.vue`'s scene-building in `onReady`; for
 
 ## Flashcards (`src/components/study/Flashcards.vue`, `flashcards.ts`)
 
-Props: `cards` (`Flashcard`: `id`, `front`, `back`, optional `hint`, `tag`), `startIndex` (`0`), `wrap` (`true`), `label`. Interactive deck styled with two fanned, tinted under-cards and shadow so it reads as a card stack; tag pill, `1 / n` counter, progress bar, question + optional hint, answer panel toggled by Show/Hide answer, previous/next buttons. Changing cards resets the reveal; wrapped navigation is on by default. Question and answer areas have compact/desktop minimum heights so the panel stays stable across the deck. Demo: `src/widgets/FlashcardsDemo.vue` (four OS cards; 336 px desktop / 380 px mobile; export ~129 kB).
+Props: `cards` (`Flashcard`: `id`, `front`, `back`, optional `hint`, `tag`), `startIndex` (`0`), `wrap` (`true`), `label`. Interactive deck: narrow centered card (max 335 px) over two fanned, tinted under-cards with shadow; fixed 228 px height with front (tag pill, counter, progress bar, question, hint) and back (question recap, answer) faces. Show/Hide answer triggers a 3D flip (`rotateY`, ~0.5 s). Previous/next slide the old card off the stack (left for next, right for prev) and settle the next card in from the deck; changing cards resets the reveal; wrap is on by default. Demo: `src/widgets/FlashcardsDemo.vue` (four OS cards; 350 px desktop / 364 px mobile; export ~138 kB).
 
 ## StepStage (`src/components/scrolly/StepStage.vue`)
 
