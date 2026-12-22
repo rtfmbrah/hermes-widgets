@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import * as THREE from 'three'
 import ThreeScene from '@/components/three/ThreeScene.vue'
+import SceneHint from '@/components/three/SceneHint.vue'
 import type { ThreeApi } from '@/components/three/types'
 import { resolveCssColor } from '@/lib/color'
 import { getElement } from './elements'
@@ -13,20 +14,30 @@ const props = withDefaults(defineProps<{
   height?: number | string
   autoRotate?: boolean
   showHint?: boolean
+  showTooltip?: boolean
+  hint?: string
   label?: string
 }>(), {
   mode: 'ball-stick',
   height: 260,
   autoRotate: false,
   showHint: true,
+  showTooltip: true,
+  hint: 'Drag to rotate · Scroll to zoom',
   label: 'Molecule viewer',
 })
 
-const emit = defineEmits<{ select: [atom: Atom | null] }>()
+const emit = defineEmits<{
+  select: [atom: Atom | null]
+  hover: [atom: Atom | null]
+}>()
 
 const api = shallowRef<ThreeApi | null>(null)
 const hoveredId = ref<string | null>(null)
 const selectedId = ref<string | null>(null)
+const viewportEl = ref<HTMLDivElement | null>(null)
+const hoverPos = ref({ x: 0, y: 0 })
+const hoverBounds = ref({ width: 0, height: 0 })
 
 let group: THREE.Group | null = null
 let atomMeshes: THREE.Mesh[] = []
@@ -42,19 +53,41 @@ const pointer = new THREE.Vector2()
 const up = new THREE.Vector3(0, 1, 0)
 const fitDirection = new THREE.Vector3(0.55, 0.45, 1).normalize()
 
-const activeAtom = computed(() => {
-  const id = hoveredId.value ?? selectedId.value
+const hoveredAtom = computed(() => {
+  const id = hoveredId.value
   if (!id) return null
   return props.molecule.atoms.find(atom => atom.id === id) ?? null
 })
 
-const activeLabel = computed(() => {
-  const atom = activeAtom.value
-  if (!atom) return ''
-  const info = getElement(atom.element)
-  const base = `${atom.label ?? atom.id} · ${info.name}`
-  if (!atom.charge) return base
-  return `${base} (${atom.charge > 0 ? '+' : ''}${atom.charge})`
+const hoveredInfo = computed(() => {
+  const atom = hoveredAtom.value
+  return atom ? getElement(atom.element) : null
+})
+
+const hoverDetails = computed(() => {
+  const atom = hoveredAtom.value
+  const info = hoveredInfo.value
+  if (!atom || !info) return ''
+  const bonds = props.molecule.bonds.filter(bond => bond.a === atom.id || bond.b === atom.id).length
+  const parts = [info.symbol]
+  if (atom.charge) parts.push(`charge ${atom.charge > 0 ? '+' : ''}${atom.charge}`)
+  parts.push(`${bonds} ${bonds === 1 ? 'bond' : 'bonds'}`)
+  return parts.join(' · ')
+})
+
+const tooltipStyle = computed(() => {
+  if (!hoveredAtom.value) return {}
+  const { x, y } = hoverPos.value
+  const { width, height } = hoverBounds.value
+  const flipX = x > Math.max(0, width - 204)
+  const flipY = y > Math.max(0, height - 72)
+  const tx = flipX ? 'calc(-100% - 12px)' : '12px'
+  const ty = flipY ? 'calc(-100% - 12px)' : '12px'
+  return {
+    left: `${x}px`,
+    top: `${y}px`,
+    transform: `translate(${tx}, ${ty})`,
+  }
 })
 
 function atomRadius(atom: Atom): number {
@@ -77,7 +110,10 @@ function clearGroup() {
   }
   atomMeshes = []
   localAtoms = []
-  hoveredId.value = null
+  if (hoveredId.value) {
+    hoveredId.value = null
+    emit('hover', null)
+  }
 }
 
 function refreshStyles() {
@@ -265,6 +301,18 @@ function onPointerMove(event: PointerEvent) {
   if (id !== hoveredId.value) {
     hoveredId.value = id
     refreshStyles()
+    const atom = id ? props.molecule.atoms.find(item => item.id === id) ?? null : null
+    emit('hover', atom)
+  }
+  if (id) {
+    const rect = viewportEl.value?.getBoundingClientRect()
+    if (rect && rect.width && rect.height) {
+      hoverBounds.value = { width: rect.width, height: rect.height }
+      hoverPos.value = {
+        x: Math.min(Math.max(event.clientX - rect.left, 0), rect.width),
+        y: Math.min(Math.max(event.clientY - rect.top, 0), rect.height),
+      }
+    }
   }
   const canvas = api.value?.renderer.domElement
   if (canvas) canvas.style.cursor = id ? 'pointer' : ''
@@ -272,6 +320,11 @@ function onPointerMove(event: PointerEvent) {
 
 function onPointerDown(event: PointerEvent) {
   pointerDown = { x: event.clientX, y: event.clientY }
+  if (hoveredId.value) {
+    hoveredId.value = null
+    refreshStyles()
+    emit('hover', null)
+  }
 }
 
 function onPointerUp(event: PointerEvent) {
@@ -291,6 +344,7 @@ function onPointerLeave() {
   if (hoveredId.value) {
     hoveredId.value = null
     refreshStyles()
+    emit('hover', null)
   }
   const canvas = api.value?.renderer.domElement
   if (canvas) canvas.style.cursor = ''
@@ -344,7 +398,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div role="img" :aria-label="label">
+  <div ref="viewportEl" class="relative" role="img" :aria-label="label">
     <ThreeScene
       :height="height"
       :auto-rotate="autoRotate"
@@ -353,22 +407,30 @@ onBeforeUnmount(() => {
       controls="orbit"
       @ready="onReady"
     >
-      <template #overlay>
-        <div class="relative h-full">
-          <span
-            v-if="activeLabel"
-            class="absolute top-0 left-0 rounded-md border border-border bg-card/90 px-1.5 py-0.5 font-mono text-[10.5px] leading-tight text-foreground"
-          >
-            {{ activeLabel }}
-          </span>
-          <span
-            v-if="showHint"
-            class="absolute right-0 bottom-0 rounded-md border border-border bg-card/90 px-1.5 py-0.5 text-[10.5px] leading-tight text-muted-foreground"
-          >
-            Drag · scroll · click atom
-          </span>
-        </div>
+      <template v-if="showHint" #overlay>
+        <SceneHint :text="hint" />
       </template>
     </ThreeScene>
+
+    <div
+      v-if="showTooltip && hoveredAtom && hoveredInfo"
+      class="pointer-events-none absolute top-0 left-0 z-10 w-max max-w-[210px] rounded-md border border-border bg-card/95 px-2.5 py-1.5 text-left backdrop-blur-[2px]"
+      :style="tooltipStyle"
+      aria-hidden="true"
+    >
+      <slot name="atom-card" :atom="hoveredAtom" :element="hoveredInfo">
+        <div class="flex items-center gap-2">
+          <span
+            class="size-2.5 shrink-0 rounded-full"
+            :style="{ backgroundColor: hoveredAtom.color ?? hoveredInfo.color }"
+          />
+          <span class="text-[11.5px] font-medium text-foreground">{{ hoveredInfo.name }}</span>
+          <span class="ml-auto pl-2 font-mono text-[10.5px] text-muted-foreground">{{ hoveredAtom.label ?? hoveredAtom.id }}</span>
+        </div>
+        <div class="mt-0.5 text-[10.5px] text-muted-foreground tabular-nums">
+          {{ hoverDetails }}
+        </div>
+      </slot>
+    </div>
   </div>
 </template>

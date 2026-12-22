@@ -2,6 +2,7 @@
 import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import * as THREE from 'three'
 import ThreeScene from '@/components/three/ThreeScene.vue'
+import SceneHint from '@/components/three/SceneHint.vue'
 import type { ThreeApi } from '@/components/three/types'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
@@ -107,7 +108,7 @@ onBeforeUnmount(() => {
         @ready="onReady"
       >
         <template v-if="showHint" #overlay>
-          <span class="rounded-md bg-card/80 px-1.5 py-0.5 text-[10.5px] text-muted-foreground backdrop-blur-[2px]">Drag to rotate · Scroll to zoom</span>
+          <SceneHint />
         </template>
       </ThreeScene>
     </div>

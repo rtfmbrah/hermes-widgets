@@ -89,8 +89,8 @@ function setAutoRotate(value: boolean) {
         </ToggleGroupItem>
       </ToggleGroup>
 
-      <label class="flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
-        <Switch :model-value="autoRotate" size="sm" @update:model-value="setAutoRotate" />
+      <label class="ml-auto flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
+        <Switch :model-value="autoRotate" size="sm" aria-label="Spin" @update:model-value="setAutoRotate" />
         Spin
       </label>
     </div>

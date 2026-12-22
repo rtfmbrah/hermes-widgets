@@ -157,6 +157,10 @@ Props: `curves?: Array<{ expr: string; color?: string; name?: string }>`, `xMin?
 
 No props; self-contained example of the calculator pattern: reactive numeric inputs + shadcn-vue `Slider` rows in a `fields` array, computed series passed to `LinePlot`, `formatEuro`/`formatNumber` formatting. Copy its field array and computed series to build another what-if calculator. Change labels, slider ranges and defaults in `fields`.
 
+## SceneHint (`src/components/three/SceneHint.vue`)
+
+Shared quiet viewport caption used through `ThreeScene`'s `#overlay` slot: `rounded-md bg-card/80 px-1.5 py-0.5 text-[10.5px] text-muted-foreground backdrop-blur-[2px]`, optional `text` prop (default `Drag to rotate · Scroll to zoom`). Use it instead of one-off overlay spans so the standard 3D viewer, surface plot, and molecule viewer stay identical.
+
 ## ThreeScene (`src/components/three/ThreeScene.vue`)
 
 | Prop | Default | Notes |
@@ -215,9 +219,9 @@ interface Bond { a: string; b: string; order?: 1 | 2 | 3 }
 interface Molecule { name: string; formula: string; atoms: Atom[]; bonds: Bond[] }
 ```
 
-Props: `molecule` (`Molecule`), `mode` (`'ball-stick'` | `'space-filling'`, default `'ball-stick'`), `height` (`260`), `autoRotate` (`false`), `showHint` (`true`), `label`. Emits `select(id)` on click; hover shows an atom pill, selected atom keeps an emissive accent highlight. Coordinates are in Å and centered in the viewer; orientation is not changed by the component. `elements.ts` holds CPK colors plus `ballRadius` and `spaceRadius`; unknown elements fall back to a neutral gray. `molecules.ts` ships `WATER`, `ETHANOL`, and `CAFFEINE` (PubChem 3D conformers; water uses canonical bent geometry). Add a molecule by appending a `Molecule` object; no parser is needed.
+Props: `molecule` (`Molecule`), `mode` (`'ball-stick'` | `'space-filling'`, default `'ball-stick'`), `height` (`260`), `autoRotate` (`false`), `showHint` (`true`), `showTooltip` (`true`), `hint` (default `Drag to rotate · Scroll to zoom`), `label`. Emits `select(atom)` on click and `hover(atom)` while moving over atoms; selected atom keeps an emissive accent highlight. Hovering an atom shows a compact card next to the cursor (element name, atom id, symbol, optional charge, bond count) that flips near viewport edges; the `atom-card` slot receives `{ atom, element }` to replace its content. The `#overlay` caption uses the shared `SceneHint`, matching `ThreePlayground` and `SurfacePlot`. Coordinates are in Å and centered in the viewer; orientation is not changed by the component. `elements.ts` holds CPK colors plus `ballRadius` and `spaceRadius`; unknown elements fall back to a neutral gray. `molecules.ts` ships `WATER`, `ETHANOL`, and `CAFFEINE` (PubChem 3D conformers; water uses canonical bent geometry). Add a molecule by appending a `Molecule` object; no parser is needed.
 
-Double and triple bonds render as parallel offset cylinders (order 2/3) perpendicular to the camera direction, with two-tone color blending between atom colors. Camera fit uses atom extents along the view plane (`max(extentRight / tanH, extentUp / tanV) * 1.06 + depth * 0.5`) with `minDistance = distance * 0.5` and `maxDistance = distance * 1.9`. Use it inside a `hw-scope hw-widget` with shadcn `ToggleGroup`/`Switch` controls as in `MoleculeDemo.vue`. Desktop ~374 px; mobile ~433 px; export ~748 kB.
+Double and triple bonds render as parallel offset cylinders (order 2/3) perpendicular to the camera direction, with two-tone color blending between atom colors. Camera fit uses atom extents along the view plane (`max(extentRight / tanH, extentUp / tanV) * 1.06 + depth * 0.5`) with `minDistance = distance * 0.5` and `maxDistance = distance * 1.9`. Use it inside a `hw-scope hw-widget` with shadcn `ToggleGroup`/`Switch` controls as in `MoleculeDemo.vue`: controls row `mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2`, buttons left, `Spin` switch right aligned with `ml-auto`. Desktop ~374 px; mobile ~433 px; export ~748 kB.
 
 ## Formatting helpers (`src/lib/format.ts`)
 
