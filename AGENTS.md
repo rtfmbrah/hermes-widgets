@@ -52,6 +52,7 @@ If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-t
 | Step timeline template | `src/components/scrolly/StepStage.vue` |
 | WebGL explainers | `src/widgets/ExplainerDemo.vue`, `src/widgets/HandshakeDemo.vue` |
 | SVG canvas + sketches | `src/components/svg/SvgStage.vue`, `src/widgets/SvgSketch.vue` |
+| HTML preview / code / download template | `src/components/html/HtmlView.vue`, `src/widgets/HtmlViewDemo.vue`, payload `src/widgets/html-view-demo.html` |
 | Architecture demo wrappers | `src/widgets/HexPortsDiagram.vue`, `src/widgets/ModularDeployment.vue` |
 | Fixed embeds | `src/widgets/EmbedDemos.vue` |
 | Theme tokens/base CSS | `src/assets/index.css` |

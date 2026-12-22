@@ -24,6 +24,7 @@ import PipelineDemo from './PipelineDemo.vue'
 import MemoryDemo from './MemoryDemo.vue'
 import FlashcardsDemo from './FlashcardsDemo.vue'
 import SvgSketch from './SvgSketch.vue'
+import HtmlViewDemo from './HtmlViewDemo.vue'
 import ThreePlayground from './ThreePlayground.vue'
 import MoleculeDemo from './MoleculeDemo.vue'
 import ReactionDemo from './ReactionDemo.vue'
@@ -214,6 +215,13 @@ export const widgets: WidgetEntry[] = [
     lead: 'Free SVG canvas for diagrams and sketches',
     group: 'Templates & Canvases',
     component: SvgSketch,
+  },
+  {
+    slug: 'html-view',
+    title: 'HTML View',
+    lead: 'Run, inspect and download any self-contained HTML app',
+    group: 'Templates & Canvases',
+    component: HtmlViewDemo,
   },
   {
     slug: 'embed-demos',

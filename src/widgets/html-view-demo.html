@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prism Rush</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #060b18; color: #eef4ff; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { position: relative; width: 100%; height: 100%; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  #stage { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  .hud { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 16px; pointer-events: none; }
+  .stat { display: flex; flex-direction: column; gap: 2px; min-width: 48px; }
+  .stat span { color: #879ac9; font-size: 10px; font-weight: 500; }
+  .stat strong { font-size: 20px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stat.right { align-items: flex-end; }
+  .timer { flex: 1; display: flex; align-items: center; gap: 10px; max-width: 300px; margin: 5px auto 0; }
+  .timer-track { flex: 1; height: 5px; border-radius: 999px; background: rgba(127, 147, 196, 0.22); overflow: hidden; }
+  #timerFill { width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #38d3f2, #ffb347); transform-origin: left center; }
+  #time { min-width: 42px; text-align: right; color: #b9c9ee; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 6px 12px; border: 1px solid rgba(127, 147, 196, 0.28); border-radius: 999px; background: rgba(6, 11, 24, 0.66); color: #b9c9ee; font-size: 11px; white-space: nowrap; pointer-events: none; transition: opacity 0.25s ease; }
+  .hint.is-hidden { opacity: 0; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 22px; text-align: center; background: rgba(4, 8, 20, 0.62); backdrop-filter: blur(4px); transition: opacity 0.25s ease; }
+  .overlay.is-hidden { opacity: 0; pointer-events: none; }
+  .eyebrow { margin: 0; color: #7fd7f2; font-size: 11px; font-weight: 500; }
+  .overlay h1 { margin: 0; font-size: clamp(26px, 5vw, 38px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; }
+  .overlay p:not(.eyebrow) { max-width: 340px; margin: 0; color: #b9c9ee; font-size: 13px; line-height: 1.45; }
+  button { margin-top: 6px; padding: 9px 20px; border: 1px solid rgba(127, 215, 242, 0.55); border-radius: 999px; background: rgba(20, 42, 72, 0.82); color: #f3fbff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  button:hover { background: rgba(28, 62, 102, 0.95); }
+  button:focus-visible { outline: 2px solid #7fd7f2; outline-offset: 3px; }
+  @media (max-width: 420px) {
+    .hud { padding: 10px 12px; }
+    .stat strong { font-size: 17px; }
+    .hint { max-width: 92%; font-size: 10px; text-align: center; white-space: normal; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hint, .overlay { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="stage" aria-label="Prism Rush: a small 3D arena game"></canvas>
+  <div class="hud">
+    <div class="stat"><span>Score</span><strong id="score">0</strong></div>
+    <div class="timer"><div class="timer-track"><div id="timerFill"></div></div><span id="time">30.0s</span></div>
+    <div class="stat right"><span>Best</span><strong id="best">0</strong></div>
+  </div>
+  <p class="hint is-hidden" id="hint">Drag or use WASD / arrows · collect the gold prisms</p>
+  <div class="overlay" id="overlay">
+    <p class="eyebrow" id="ovEyebrow">30-second run</p>
+    <h1 id="ovTitle">Prism Rush</h1>
+    <p id="ovText">Collect as many gold prisms as you can before the timer runs out.</p>
+    <button id="startBtn" type="button">Start run</button>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  var canvas = document.getElementById('stage');
+  var overlay = document.getElementById('overlay');
+  var startBtn = document.getElementById('startBtn');
+  var scoreEl = document.getElementById('score');
+  var bestEl = document.getElementById('best');
+  var timeEl = document.getElementById('time');
+  var timerFill = document.getElementById('timerFill');
+  var hint = document.getElementById('hint');
+  var ovEyebrow = document.getElementById('ovEyebrow');
+  var ovTitle = document.getElementById('ovTitle');
+  var ovText = document.getElementById('ovText');
+
+  var gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+  if (!gl) {
+    ovTitle.textContent = 'WebGL unavailable';
+    ovText.textContent = 'This preview could not start a WebGL context.';
+    startBtn.hidden = true;
+    return;
+  }
+
+  var VERTEX_SHADER = [
+    'attribute vec3 aPos;',
+    'attribute vec3 aNormal;',
+    'uniform mat4 uVP;',
+    'uniform mat4 uModel;',
+    'varying vec3 vNormal;',
+    'varying vec3 vWorld;',
+    'void main() {',
+    '  vec4 world = uModel * vec4(aPos, 1.0);',
+    '  vWorld = world.xyz;',
+    '  vNormal = mat3(uModel) * aNormal;',
+    '  gl_Position = uVP * world;',
+    '}'
+  ].join('\n');
+
+  var FRAGMENT_SHADER = [
+    'precision mediump float;',
+    'uniform vec3 uColor;',
+    'uniform vec3 uGlow;',
+    'varying vec3 vNormal;',
+    'varying vec3 vWorld;',
+    'void main() {',
+    '  vec3 n = normalize(vNormal);',
+    '  vec3 lightDir = normalize(vec3(0.35, 0.9, 0.45));',
+    '  float diffuse = max(dot(n, lightDir), 0.0);',
+    '  float rim = pow(1.0 - max(dot(n, vec3(0.0, 0.0, 1.0)), 0.0), 2.5);',
+    '  vec3 lit = uColor * (0.42 + 0.58 * diffuse) + uGlow * rim * 0.35;',
+    '  float fade = smoothstep(7.0, 17.0, length(vWorld.xz));',
+    '  vec3 fog = vec3(0.024, 0.043, 0.094);',
+    '  gl_FragColor = vec4(mix(lit, fog, fade * 0.72), 1.0);',
+    '}'
+  ].join('\n');
+
+  function compile(type, source) {
+    var shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(shader) || 'Shader compile failed');
+    }
+    return shader;
+  }
+
+  var program = gl.createProgram();
+  gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX_SHADER));
+  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    throw new Error(gl.getProgramInfoLog(program) || 'Program link failed');
+  }
+  gl.useProgram(program);
+
+  var faces = [
+    { n: [1, 0, 0], v: [[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]] },
+    { n: [-1, 0, 0], v: [[-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, -1, -1]] },
+    { n: [0, 1, 0], v: [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]] },
+    { n: [0, -1, 0], v: [[-1, -1, 1], [-1, -1, -1], [1, -1, -1], [1, -1, 1]] },
+    { n: [0, 0, 1], v: [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]] },
+    { n: [0, 0, -1], v: [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]] }
+  ];
+  var vertices = [];
+  var indices = [];
+  faces.forEach(function (face) {
+    var base = vertices.length / 6;
+    face.v.forEach(function (p) {
+      vertices.push(p[0], p[1], p[2], face.n[0], face.n[1], face.n[2]);
+    });
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  });
+
+  var vertexBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
+  var indexBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+
+  var aPos = gl.getAttribLocation(program, 'aPos');
+  var aNormal = gl.getAttribLocation(program, 'aNormal');
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(aNormal);
+  gl.vertexAttribPointer(aNormal, 3, gl.FLOAT, false, 24, 12);
+
+  var uVP = gl.getUniformLocation(program, 'uVP');
+  var uModel = gl.getUniformLocation(program, 'uModel');
+  var uColor = gl.getUniformLocation(program, 'uColor');
+  var uGlow = gl.getUniformLocation(program, 'uGlow');
+
+  function multiply(a, b) {
+    var out = new Float32Array(16);
+    for (var c = 0; c < 4; c += 1) {
+      for (var r = 0; r < 4; r += 1) {
+        out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+      }
+    }
+    return out;
+  }
+
+  function perspective(fov, aspect, near, far) {
+    var f = 1 / Math.tan(fov / 2);
+    var nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0
+    ]);
+  }
+
+  function lookAt(eye, target, up) {
+    var zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    var zl = Math.hypot(zx, zy, zz) || 1;
+    zx /= zl; zy /= zl; zz /= zl;
+    var xx = up[1] * zz - up[2] * zy;
+    var xy = up[2] * zx - up[0] * zz;
+    var xz = up[0] * zy - up[1] * zx;
+    var xl = Math.hypot(xx, xy, xz) || 1;
+    xx /= xl; xy /= xl; xz /= xl;
+    var yx = zy * xz - zz * xy;
+    var yy = zz * xx - zx * xz;
+    var yz = zx * xy - zy * xx;
+    return {
+      x: [xx, xy, xz],
+      y: [yx, yy, yz],
+      matrix: new Float32Array([
+        xx, yx, zx, 0,
+        xy, yy, zy, 0,
+        xz, yz, zz, 0,
+        -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+        -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+        -(zx * eye[0] + zy * eye[1] + zz * eye[2]), 1
+      ])
+    };
+  }
+
+  function modelMatrix(x, y, z, sx, sy, sz, rotY, rotX) {
+    var cy = Math.cos(rotY), syr = Math.sin(rotY);
+    var cx = Math.cos(rotX), sxr = Math.sin(rotX);
+    return new Float32Array([
+      cy * sx, 0, -syr * sx, 0,
+      syr * sxr * sy, cx * sy, cy * sxr * sy, 0,
+      syr * cx * sz, -sxr * sz, cy * cx * sz, 0,
+      x, y, z, 1
+    ]);
+  }
+
+  var vp = new Float32Array(16);
+  var COLORS = {
+    floor: [0.075, 0.115, 0.23],
+    grid: [0.13, 0.20, 0.38],
+    wall: [0.09, 0.145, 0.29],
+    pillar: [0.065, 0.105, 0.21],
+    shadow: [0.015, 0.025, 0.055],
+    player: [0.22, 0.82, 0.96],
+    orb: [1.0, 0.68, 0.22]
+  };
+
+  function drawBox(x, y, z, sx, sy, sz, color, rotY, rotX) {
+    gl.uniformMatrix4fv(uModel, false, modelMatrix(x, y, z, sx, sy, sz, rotY || 0, rotX || 0));
+    gl.uniform3fv(uColor, color);
+    gl.uniform3f(uGlow, color[0] * 0.40 + 0.03, color[1] * 0.40 + 0.05, color[2] * 0.40 + 0.13);
+    gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
+  }
+
+  var DURATION = 30;
+  var ARENA = 5.6;
+  var state = {
+    running: false,
+    score: 0,
+    best: 0,
+    timeLeft: DURATION,
+    elapsed: 0,
+    player: { x: 0, z: 0, heading: 0, pulse: 0 },
+    orbs: [],
+    keys: Object.create(null),
+    pointer: { active: false, x: 0.5, y: 0.5 }
+  };
+  var camera = { fwd: [0, 0, -1], right: [1, 0, 0] };
+  var lastTimeLabel = '';
+  var audio = null;
+
+  function randomSpot() {
+    for (var tries = 0; tries < 70; tries += 1) {
+      var x = (Math.random() * 2 - 1) * 5.0;
+      var z = (Math.random() * 2 - 1) * 5.0;
+      if (Math.hypot(x - state.player.x, z - state.player.z) < 2.2) continue;
+      var blocked = state.orbs.some(function (orb) {
+        return Math.hypot(x - orb.x, z - orb.z) < 1.35;
+      });
+      if (!blocked) return { x: x, z: z };
+    }
+    return { x: -state.player.x, z: -state.player.z };
+  }
+
+  function seedOrbs() {
+    state.orbs = [];
+    for (var i = 0; i < 5; i += 1) {
+      var spot = randomSpot();
+      state.orbs.push({ x: spot.x, z: spot.z, phase: i * 1.37 });
+    }
+  }
+
+  function blip() {
+    try {
+      var AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return;
+      if (!audio) audio = new AudioCtor();
+      if (audio.state === 'suspended') audio.resume();
+      var osc = audio.createOscillator();
+      var gain = audio.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = 520 + Math.min(state.score, 24) * 18;
+      gain.gain.setValueAtTime(0.055, audio.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.14);
+      osc.connect(gain);
+      gain.connect(audio.destination);
+      osc.start();
+      osc.stop(audio.currentTime + 0.15);
+    } catch (error) {
+      /* Audio is optional. */
+    }
+  }
+
+  function startGame() {
+    state.running = true;
+    state.score = 0;
+    state.timeLeft = DURATION;
+    state.elapsed = 0;
+    state.player.x = 0;
+    state.player.z = 0;
+    state.player.heading = 0;
+    state.player.pulse = 0;
+    state.keys = Object.create(null);
+    state.pointer.active = false;
+    state.orbs = [];
+    seedOrbs();
+    scoreEl.textContent = '0';
+    lastTimeLabel = '';
+    timeEl.textContent = '30.0s';
+    timerFill.style.transform = 'scaleX(1)';
+    overlay.classList.add('is-hidden');
+    hint.classList.remove('is-hidden');
+    startBtn.blur();
+    try {
+      var AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtor) {
+        if (!audio) audio = new AudioCtor();
+        if (audio.state === 'suspended') audio.resume();
+      }
+    } catch (error) {
+      /* Audio is optional. */
+    }
+  }
+
+  function endGame() {
+    state.running = false;
+    if (state.score > state.best) {
+      state.best = state.score;
+      bestEl.textContent = String(state.best);
+    }
+    ovEyebrow.textContent = 'Time is up';
+    ovTitle.textContent = state.score + (state.score === 1 ? ' prism' : ' prisms');
+    ovText.textContent = state.score > 0 && state.score === state.best
+      ? 'A new best run. Nice.'
+      : 'Best this session: ' + state.best + '.';
+    startBtn.textContent = 'Play again';
+    overlay.classList.remove('is-hidden');
+    hint.classList.add('is-hidden');
+  }
+
+  startBtn.addEventListener('click', startGame);
+
+  window.addEventListener('keydown', function (event) {
+    var key = event.key.toLowerCase();
+    if (!state.running) {
+      if (key === 'enter' || key === ' ') {
+        event.preventDefault();
+        startGame();
+      }
+      return;
+    }
+    if (key === 'arrowup' || key === 'arrowdown' || key === 'arrowleft' || key === 'arrowright' || key === ' ') {
+      event.preventDefault();
+    }
+    state.keys[key] = true;
+  });
+
+  window.addEventListener('keyup', function (event) {
+    state.keys[event.key.toLowerCase()] = false;
+  });
+
+  window.addEventListener('blur', function () {
+    state.keys = Object.create(null);
+    state.pointer.active = false;
+  });
+
+  function readPointer(event) {
+    var rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    state.pointer.x = (event.clientX - rect.left) / rect.width;
+    state.pointer.y = (event.clientY - rect.top) / rect.height;
+  }
+
+  canvas.addEventListener('pointerdown', function (event) {
+    if (!state.running) return;
+    readPointer(event);
+    state.pointer.active = true;
+    try { canvas.setPointerCapture(event.pointerId); } catch (error) { /* Optional. */ }
+  });
+
+  canvas.addEventListener('pointermove', function (event) {
+    if (!state.running) return;
+    readPointer(event);
+    if (event.pointerType !== 'mouse' || event.buttons > 0) state.pointer.active = true;
+  });
+
+  canvas.addEventListener('pointerup', function () {
+    state.pointer.active = false;
+  });
+
+  canvas.addEventListener('pointercancel', function () {
+    state.pointer.active = false;
+  });
+
+  canvas.addEventListener('pointerleave', function () {
+    state.pointer.active = false;
+  });
+
+  function resize() {
+    var width = canvas.clientWidth;
+    var height = canvas.clientHeight;
+    if (!width || !height) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var nextWidth = Math.round(width * dpr);
+    var nextHeight = Math.round(height * dpr);
+    if (canvas.width !== nextWidth || canvas.height !== nextHeight) {
+      canvas.width = nextWidth;
+      canvas.height = nextHeight;
+    }
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(resize).observe(canvas);
+  }
+  window.addEventListener('resize', resize);
+
+  function update(dt) {
+    state.elapsed += dt;
+    state.player.pulse = Math.max(0, state.player.pulse - dt * 4);
+    if (!state.running) return;
+
+    state.timeLeft -= dt;
+    if (state.timeLeft <= 0) {
+      state.timeLeft = 0;
+      timerFill.style.transform = 'scaleX(0)';
+      timeEl.textContent = '0.0s';
+      endGame();
+      return;
+    }
+
+    var player = state.player;
+    var key = state.keys;
+    var moveX = 0;
+    var moveZ = 0;
+    if (key.w || key.arrowup) moveZ -= 1;
+    if (key.s || key.arrowdown) moveZ += 1;
+    if (key.a || key.arrowleft) moveX -= 1;
+    if (key.d || key.arrowright) moveX += 1;
+
+    var vx = camera.right[0] * moveX + camera.fwd[0] * (-moveZ);
+    var vz = camera.right[2] * moveX + camera.fwd[2] * (-moveZ);
+
+    if (state.pointer.active) {
+      var px = state.pointer.x * 2 - 1;
+      var py = 1 - state.pointer.y * 2;
+      var dead = 0.14;
+      var ax = Math.abs(px) > dead ? px : 0;
+      var ay = Math.abs(py) > dead ? py : 0;
+      vx += camera.right[0] * ax + camera.fwd[0] * ay;
+      vz += camera.right[2] * ax + camera.fwd[2] * ay;
+    }
+
+    var length = Math.hypot(vx, vz);
+    if (length > 0.001) {
+      var speed = 5.2;
+      var nx = vx / length;
+      var nz = vz / length;
+      player.x = Math.max(-ARENA, Math.min(ARENA, player.x + nx * speed * dt));
+      player.z = Math.max(-ARENA, Math.min(ARENA, player.z + nz * speed * dt));
+      player.heading = Math.atan2(nx, nz);
+    }
+
+    for (var i = 0; i < state.orbs.length; i += 1) {
+      var orb = state.orbs[i];
+      if (Math.hypot(orb.x - player.x, orb.z - player.z) < 0.95) {
+        state.score += 1;
+        player.pulse = 1;
+        scoreEl.textContent = String(state.score);
+        blip();
+        var next = randomSpot();
+        orb.x = next.x;
+        orb.z = next.z;
+        orb.phase += 1.71;
+      }
+    }
+
+    timerFill.style.transform = 'scaleX(' + Math.max(0, state.timeLeft / DURATION) + ')';
+    var nextLabel = (Math.ceil(state.timeLeft * 10) / 10).toFixed(1) + 's';
+    if (nextLabel !== lastTimeLabel) {
+      lastTimeLabel = nextLabel;
+      timeEl.textContent = nextLabel;
+    }
+  }
+
+  function draw() {
+    resize();
+    if (!canvas.width || !canvas.height) return;
+
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0.024, 0.043, 0.094, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+
+    var aspect = canvas.width / canvas.height;
+    var player = state.player;
+    var camX = player.x * 0.38;
+    var camY = 8.1;
+    var camZ = player.z + 11.6 + Math.max(0, 1 - aspect) * 2.2;
+    var target = [player.x * 0.38, 0.6, player.z - 1.0];
+
+    var view = lookAt([camX, camY, camZ], target, [0, 1, 0]);
+    var projection = perspective(54 * Math.PI / 180, aspect, 0.1, 90);
+    vp = multiply(projection, view.matrix);
+    camera.right = view.x;
+
+    var fwdX = target[0] - camX;
+    var fwdZ = target[2] - camZ;
+    var fwdLength = Math.hypot(fwdX, fwdZ) || 1;
+    camera.fwd = [fwdX / fwdLength, 0, fwdZ / fwdLength];
+
+    gl.uniformMatrix4fv(uVP, false, vp);
+
+    drawBox(0, -0.1, 0, 22, 0.1, 22, COLORS.floor);
+    for (var line = -5; line <= 5; line += 1) {
+      drawBox(line, 0.012, 0, 0.018, 0.012, 11, COLORS.grid);
+      drawBox(0, 0.012, line, 11, 0.012, 0.018, COLORS.grid);
+    }
+
+    drawBox(-ARENA - 0.5, 0.3, 0, 0.22, 0.3, 12.6, COLORS.wall);
+    drawBox(ARENA + 0.5, 0.3, 0, 0.22, 0.3, 12.6, COLORS.wall);
+    drawBox(0, 0.3, -ARENA - 0.5, 12.6, 0.3, 0.22, COLORS.wall);
+    drawBox(0, 0.3, ARENA + 0.5, 12.6, 0.3, 0.22, COLORS.wall);
+
+    var pillars = [[-7.6, -7.6], [7.6, -7.6], [-7.6, 7.6], [7.6, 7.6], [-7.6, 0], [7.6, 0]];
+    for (var p = 0; p < pillars.length; p += 1) {
+      drawBox(pillars[p][0], 1.4, pillars[p][1], 0.42, 1.4, 0.42, COLORS.pillar);
+    }
+
+    drawBox(player.x, 0.035, player.z, 0.42, 0.012, 0.42, COLORS.shadow);
+    for (var s = 0; s < state.orbs.length; s += 1) {
+      drawBox(state.orbs[s].x, 0.035, state.orbs[s].z, 0.25, 0.012, 0.25, COLORS.shadow);
+    }
+
+    var playerScale = 0.46 + player.pulse * 0.10;
+    drawBox(player.x, 0.46 + player.pulse * 0.03, player.z, playerScale, playerScale, playerScale, COLORS.player, state.elapsed * 0.75 + player.heading * 0.2, 0.18);
+
+    for (var o = 0; o < state.orbs.length; o += 1) {
+      var orb = state.orbs[o];
+      var bob = Math.sin(state.elapsed * 2.8 + orb.phase) * 0.13;
+      drawBox(orb.x, 0.78 + bob, orb.z, 0.26, 0.26, 0.26, COLORS.orb, state.elapsed * 1.6 + orb.phase, state.elapsed * 0.9 + orb.phase * 0.5);
+    }
+  }
+
+  seedOrbs();
+  resize();
+  var previous = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.05, Math.max(0, (now - previous) / 1000));
+    previous = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -47,6 +47,7 @@ If unsure, give the short text answer and offer the visual as a next step.
 |---|---|---|
 | Ports and adapters, layers, modules, deployment comparison | `PortsAdaptersDiagram.vue` or `DeploymentComparison.vue` | `src/components/diagram/`; pass props for labels, adapters, modules and modes instead of copying markup |
 | Free-form diagram, control loop, state machine, sketch with boxes/arrows/labels | `SvgStage.vue` | `SvgSketch.vue`; responsive SVG slot with `sg-*` classes |
+| Playable HTML game, raw HTML document, code preview with download | `HtmlView.vue` | `src/components/html/HtmlView.vue`; pass the full self-contained HTML string as `html` and a `filename`; Preview/Code switch and Download included. For games prefer inline WebGL/scripts and a tall `height` (e.g. 430–540) |
 | Function plot, LaTeX input, integral/derivative, parameterized curve | `FunctionPlot.vue` | `src/components/chart/FunctionPlot.vue` + `LinePlot.vue` + `expression.ts`; editable by default, bake values in for an embed |
 | KPI tiles, metric cards, small trend lines | `KpiCard.vue` + `Sparkline.vue` | `SparklineDemo.vue`; delta tone good/bad/neutral, slot takes the sparkline; grid via container queries |
 | Heatmaps, weekday/hour grids, intensity matrices | `Heatmap.vue` | `HeatmapDemo.vue`; row/col labels, auto grid from cells, hover tooltip; types in `heatmap.ts` |
