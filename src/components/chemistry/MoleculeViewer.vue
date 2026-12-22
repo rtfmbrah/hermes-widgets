@@ -221,11 +221,33 @@ function refreshVdw() {
   vdwShell.position.copy(position)
   vdwShell.scale.setScalar(item.shellRadius)
   vdwShell.visible = true
-  vdwOutline.position.copy(position)
-  vdwOutline.scale.setScalar(item.shellRadius)
   vdwOutline.visible = true
-  const camera = api.value?.camera
-  if (camera) vdwOutline.quaternion.copy(camera.quaternion)
+  updateVdwOutline()
+}
+
+function updateVdwOutline() {
+  const current = api.value
+  if (!vdwShell || !vdwOutline || !current) return
+  const camera = current.camera
+  const parent = vdwOutline.parent
+  if (!parent) return
+  const worldCenter = vdwShell.getWorldPosition(new THREE.Vector3())
+  const worldScale = vdwShell.getWorldScale(new THREE.Vector3())
+  const radius = Math.abs(worldScale.x)
+  const toCamera = camera.getWorldPosition(new THREE.Vector3()).sub(worldCenter)
+  const distance = toCamera.length()
+  if (distance <= radius * 1.02) {
+    vdwOutline.visible = false
+    return
+  }
+  const directionToCamera = toCamera.normalize()
+  const silhouetteCenter = worldCenter.clone().addScaledVector(directionToCamera, (radius * radius) / distance)
+  const silhouetteRadius = radius * Math.sqrt(Math.max(0, 1 - (radius * radius) / (distance * distance)))
+  const worldQuaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), directionToCamera)
+  const parentQuaternion = parent.getWorldQuaternion(new THREE.Quaternion())
+  vdwOutline.position.copy(parent.worldToLocal(silhouetteCenter.clone()))
+  vdwOutline.quaternion.copy(parentQuaternion.invert().multiply(worldQuaternion))
+  vdwOutline.scale.setScalar(silhouetteRadius)
 }
 
 function fitCamera(resetDirection: boolean) {
@@ -503,7 +525,7 @@ function onReady(ready: ThreeApi) {
   resizeObserver.observe(ready.element)
 
   frameCleanup = ready.onFrame(() => {
-    if (vdwOutline?.visible) vdwOutline.quaternion.copy(ready.camera.quaternion)
+    if (vdwOutline?.visible) updateVdwOutline()
   })
 
   build(true)

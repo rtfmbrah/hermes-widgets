@@ -15,12 +15,14 @@ const props = withDefaults(defineProps<{
   showHint?: boolean
   hint?: string
   label?: string
+  bare?: boolean
 }>(), {
   step: 0,
   height: 250,
   showHint: true,
   hint: 'Drag to rotate · Scroll to zoom',
   label: 'Reaction viewer',
+  bare: false,
 })
 
 const api = shallowRef<ThreeApi | null>(null)
@@ -129,7 +131,7 @@ function refreshLabels(step: ReactionStep) {
     const sprite = makeLabelSprite(text)
     sprite.position.set(
       species.position[0],
-      species.position[1] + 0.92,
+      species.position[1] + 0.7,
       species.position[2] + 0.2,
     )
     labelGroup.add(sprite)
@@ -294,7 +296,7 @@ function fitCamera(resetDirection: boolean) {
   const halfHeight = 0.95
   const distance = THREE.MathUtils.clamp(
     Math.max(halfHeight / tanV, halfWidth / tanH) * 1.12,
-    3.6,
+    3.1,
     10,
   )
   const target = new THREE.Vector3(0, 0.08, 0)
@@ -412,9 +414,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="relative" role="img" :aria-label="label">
+  <div class="relative" :class="bare ? 'h-full w-full' : ''" role="img" :aria-label="label">
     <ThreeScene
       :height="height"
+      :bare="bare"
       :camera-position="[0.55, 1.1, 6.8]"
       :fov="42"
       controls="orbit"

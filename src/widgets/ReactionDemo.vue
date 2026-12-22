@@ -1,29 +1,20 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ChevronLeft, ChevronRight } from '@lucide/vue'
-import { Button } from '@/components/ui/button'
+import StepStage from '@/components/scrolly/StepStage.vue'
 import Derivation from '@/components/math/Derivation.vue'
 import ReactionViewer from '@/components/chemistry/ReactionViewer.vue'
 import { ZINC_COPPER_REDOX } from '@/components/chemistry/reactions'
 
 const reaction = ZINC_COPPER_REDOX
 const step = ref(0)
-const count = computed(() => reaction.steps.length)
 const current = computed(() => reaction.steps[step.value] ?? reaction.steps[0]!)
-const activeDerivation = computed<number | null>(() => {
-  if (step.value === 1) return 0
-  if (step.value === 2) return 1
-  if (step.value === 3) return 2
-  return null
-})
-
-function prev() {
-  if (step.value > 0) step.value -= 1
-}
-
-function next() {
-  if (step.value < count.value - 1) step.value += 1
-}
+const activeDerivation = computed<number | null>(() => (step.value >= 1 ? step.value - 1 : null))
+const derivationReveal = computed(() => Math.max(0, Math.min(step.value, reaction.derivation.length)))
+const durations = [2600, 3200, 3200, 3800]
+const stageSteps = reaction.steps.map((item, index) => ({
+  label: item.label,
+  duration: durations[index] ?? 3000,
+}))
 </script>
 
 <template>
@@ -37,67 +28,74 @@ function next() {
           Schematic electron transfer from zinc to copper(II)
         </p>
       </div>
-      <span class="font-mono text-[11px] text-muted-foreground">
+      <span class="shrink-0 rounded-full border border-border px-2.5 py-1 font-mono text-[11px] text-muted-foreground">
         {{ reaction.formula }}
       </span>
     </div>
 
-    <div class="mt-2.5 grid gap-3 @min-[640px]:grid-cols-[minmax(0,1.25fr)_minmax(230px,0.85fr)]">
+    <div class="reaction-stage mt-3">
+      <StepStage
+        :steps="stageSteps"
+        :height="240"
+        :loop="true"
+        :interval="2800"
+        aria-label="Redox reaction electron transfer"
+        @change="step = $event"
+      >
+        <div class="relative h-full w-full">
+          <ReactionViewer
+            :reaction="reaction"
+            :step="step"
+            bare
+            height="100%"
+            :show-hint="false"
+            :label="`${reaction.name} redox reaction`"
+          />
+          <div class="pointer-events-none absolute bottom-2.5 right-3 hidden text-[10px] text-muted-foreground @min-[520px]:block">
+            Drag to rotate · Scroll to zoom
+          </div>
+        </div>
+      </StepStage>
+    </div>
+
+    <div class="mt-3 grid gap-4 rounded-[12px] border border-border bg-card p-4 @min-[820px]:grid-cols-[minmax(190px,0.38fr)_minmax(0,1fr)] @min-[820px]:gap-5">
       <div class="min-w-0">
-        <ReactionViewer
-          :reaction="reaction"
-          :step="step"
-          height="clamp(196px, 48cqw, 250px)"
-          :label="`${reaction.name} redox reaction`"
-        />
-
-        <div class="mt-2 flex items-center gap-1.5">
-          <Button
-            variant="outline"
-            size="icon-sm"
-            :disabled="step <= 0"
-            aria-label="Previous step"
-            @click="prev"
-          >
-            <ChevronLeft class="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            :disabled="step >= count - 1"
-            aria-label="Next step"
-            @click="next"
-          >
-            <ChevronRight class="h-3.5 w-3.5" />
-          </Button>
-          <span class="ml-1 truncate text-[11px] text-muted-foreground">{{ current.label }}</span>
-          <span class="ml-auto text-[10.5px] tabular-nums text-muted-foreground">{{ step + 1 }} / {{ count }}</span>
-        </div>
-      </div>
-
-      <div class="min-w-0 rounded-[10px] border border-border bg-card p-3">
-        <div class="flex items-baseline justify-between gap-2">
-          <span class="text-[11px] font-medium text-foreground">{{ current.label }}</span>
-          <span class="text-[10px] tabular-nums text-muted-foreground">Step {{ step + 1 }}</span>
-        </div>
-        <p class="mt-1 text-[11px] leading-snug text-muted-foreground" aria-live="polite">
+        <span class="text-[11px] font-medium text-muted-foreground">Electron ledger</span>
+        <p class="mt-1.5 text-[12.5px] leading-relaxed text-foreground" aria-live="polite">
           {{ current.caption }}
         </p>
-        <div class="reaction-ledger mt-2 border-t border-border pt-1.5">
-          <Derivation
-            :steps="reaction.derivation"
-            :active="activeDerivation"
-            :reveal="3"
-            label="Electron ledger"
-          />
+      </div>
+
+      <div class="reaction-ledger relative min-w-0 @min-[820px]:border-l @min-[820px]:border-border @min-[820px]:pl-5">
+        <Derivation
+          :steps="reaction.derivation"
+          :active="activeDerivation"
+          :reveal="derivationReveal"
+          label="Oxidation, reduction and overall equation"
+        />
+        <div
+          v-if="step === 0"
+          class="pointer-events-none absolute inset-0 flex items-center justify-center px-3 text-center"
+        >
+          <p class="max-w-[34ch] text-[11.5px] leading-relaxed text-muted-foreground">
+            Half-reactions build here as the electrons move.
+          </p>
         </div>
       </div>
     </div>
   </div>
 </template>
 
-
 <style scoped>
+.reaction-stage :deep(.hw-stepstage > div:last-child > .sv-timeline) {
+  margin-top: 0.5rem;
+}
+
+.reaction-ledger :deep(.derivation-row) {
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+}
+
 @container (max-width: 639px) {
   .reaction-ledger :deep(.derivation-row) {
     padding-top: 0.375rem;
