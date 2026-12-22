@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import StepStage from '@/components/scrolly/StepStage.vue'
-import Derivation from '@/components/math/Derivation.vue'
+import Formula from '@/components/math/Formula.vue'
 import ReactionViewer from '@/components/chemistry/ReactionViewer.vue'
 import { ZINC_COPPER_REDOX } from '@/components/chemistry/reactions'
 
 const reaction = ZINC_COPPER_REDOX
 const step = ref(0)
 const current = computed(() => reaction.steps[step.value] ?? reaction.steps[0]!)
-const activeDerivation = computed<number | null>(() => (step.value >= 1 ? step.value - 1 : null))
-const derivationReveal = computed(() => Math.max(0, Math.min(step.value, reaction.derivation.length)))
+const currentEquation = computed(() => {
+  if (step.value < 1) return null
+  return reaction.derivation[step.value - 1]?.tex ?? null
+})
 const durations = [2600, 3200, 3200, 3800]
 const stageSteps = reaction.steps.map((item, index) => ({
   label: item.label,
@@ -51,37 +53,30 @@ const stageSteps = reaction.steps.map((item, index) => ({
             :show-hint="false"
             :label="`${reaction.name} redox reaction`"
           />
+
+          <div class="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 @min-[520px]:bottom-3 @min-[520px]:left-3 @min-[520px]:right-auto @min-[520px]:w-max @min-[520px]:max-w-[min(56%,460px)]">
+            <div class="rounded-[10px] border border-border/80 bg-card/90 px-3 py-2 backdrop-blur-[2px]">
+              <Transition name="rxn-eq" mode="out-in">
+                <div :key="step" class="min-w-0">
+                  <Formula
+                    v-if="currentEquation"
+                    :tex="currentEquation"
+                    align="left"
+                    class="text-[13px] @min-[520px]:text-[15px]"
+                  />
+                  <p class="mt-1 text-[10.5px] leading-snug text-muted-foreground @min-[520px]:text-[11px]">
+                    {{ current.caption }}
+                  </p>
+                </div>
+              </Transition>
+            </div>
+          </div>
+
           <div class="pointer-events-none absolute bottom-2.5 right-3 hidden text-[10px] text-muted-foreground @min-[520px]:block">
             Drag to rotate · Scroll to zoom
           </div>
         </div>
       </StepStage>
-    </div>
-
-    <div class="mt-3 grid gap-4 rounded-[12px] border border-border bg-card p-4 @min-[820px]:grid-cols-[minmax(190px,0.38fr)_minmax(0,1fr)] @min-[820px]:gap-5">
-      <div class="min-w-0">
-        <span class="text-[11px] font-medium text-muted-foreground">Electron ledger</span>
-        <p class="mt-1.5 text-[12.5px] leading-relaxed text-foreground" aria-live="polite">
-          {{ current.caption }}
-        </p>
-      </div>
-
-      <div class="reaction-ledger relative min-w-0 @min-[820px]:border-l @min-[820px]:border-border @min-[820px]:pl-5">
-        <Derivation
-          :steps="reaction.derivation"
-          :active="activeDerivation"
-          :reveal="derivationReveal"
-          label="Oxidation, reduction and overall equation"
-        />
-        <div
-          v-if="step === 0"
-          class="pointer-events-none absolute inset-0 flex items-center justify-center px-3 text-center"
-        >
-          <p class="max-w-[34ch] text-[11.5px] leading-relaxed text-muted-foreground">
-            Half-reactions build here as the electrons move.
-          </p>
-        </div>
-      </div>
     </div>
   </div>
 </template>
@@ -91,23 +86,18 @@ const stageSteps = reaction.steps.map((item, index) => ({
   margin-top: 0.5rem;
 }
 
-.reaction-ledger :deep(.derivation-row) {
-  padding-top: 0.625rem;
-  padding-bottom: 0.625rem;
+.rxn-eq-enter-active,
+.rxn-eq-leave-active {
+  transition: opacity 0.28s ease, transform 0.28s ease;
 }
 
-@container (max-width: 639px) {
-  .reaction-ledger :deep(.derivation-row) {
-    padding-top: 0.375rem;
-    padding-bottom: 0.375rem;
-  }
+.rxn-eq-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
 
-  .reaction-ledger :deep(.derivation-row p) {
-    display: none;
-  }
-
-  .reaction-ledger :deep(.math-formula) {
-    font-size: 13.5px;
-  }
+.rxn-eq-leave-to {
+  opacity: 0;
+  transform: translateY(-3px);
 }
 </style>

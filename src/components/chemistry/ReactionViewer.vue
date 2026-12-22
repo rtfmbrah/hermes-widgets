@@ -299,7 +299,7 @@ function fitCamera(resetDirection: boolean) {
     3.1,
     10,
   )
-  const target = new THREE.Vector3(0, 0.08, 0)
+  const target = new THREE.Vector3(0, -0.34, 0)
   let direction: THREE.Vector3
   if (resetDirection) {
     direction = new THREE.Vector3(0.08, 0.16, 1).normalize()

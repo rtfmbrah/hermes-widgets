@@ -35,7 +35,7 @@ export const ZINC_COPPER_REDOX: ReactionSpec = {
         zinc: { charge: 0, label: 'Zn' },
         copper: { charge: 2, label: 'Cu²⁺' },
       },
-      electrons: { from: 'zinc', to: 'copper', visible: false, progress: 0, count: 2 },
+      electrons: { from: 'zinc', to: 'copper', visible: false, progress: 0, count: 2, arc: 1.4 },
     },
     {
       label: 'Oxidation',
@@ -44,7 +44,7 @@ export const ZINC_COPPER_REDOX: ReactionSpec = {
         zinc: { charge: 2, label: 'Zn²⁺' },
         copper: { charge: 2, label: 'Cu²⁺' },
       },
-      electrons: { from: 'zinc', to: 'copper', visible: true, progress: 0.5, count: 2 },
+      electrons: { from: 'zinc', to: 'copper', visible: true, progress: 0.5, count: 2, arc: 1.4 },
     },
     {
       label: 'Reduction',
@@ -53,7 +53,7 @@ export const ZINC_COPPER_REDOX: ReactionSpec = {
         zinc: { charge: 2, label: 'Zn²⁺' },
         copper: { charge: 0, label: 'Cu' },
       },
-      electrons: { from: 'zinc', to: 'copper', visible: true, progress: 1, count: 2 },
+      electrons: { from: 'zinc', to: 'copper', visible: true, progress: 1, count: 2, arc: 1.4 },
     },
     {
       label: 'Overall',
@@ -62,16 +62,16 @@ export const ZINC_COPPER_REDOX: ReactionSpec = {
         zinc: { charge: 2, label: 'Zn²⁺' },
         copper: { charge: 0, label: 'Cu' },
       },
-      electrons: { from: 'zinc', to: 'copper', visible: false, progress: 1, count: 2 },
+      electrons: { from: 'zinc', to: 'copper', visible: false, progress: 1, count: 2, arc: 1.4 },
     },
   ],
   derivation: [
     {
-      tex: '\\text{Oxidation: }\\mathrm{Zn \\rightarrow Zn^{2+} + 2\\,e^{-}}',
+      tex: '\\mathrm{Zn \\rightarrow Zn^{2+} + 2\\,e^{-}}',
       note: 'Zinc gives up two electrons; its oxidation state rises from 0 to +II.',
     },
     {
-      tex: '\\text{Reduction: }\\mathrm{Cu^{2+} + 2\\,e^{-} \\rightarrow Cu}',
+      tex: '\\mathrm{Cu^{2+} + 2\\,e^{-} \\rightarrow Cu}',
       note: 'Copper(II) accepts two electrons; its oxidation state drops from +II to 0.',
     },
     {
