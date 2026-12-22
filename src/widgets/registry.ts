@@ -22,6 +22,7 @@ import StateMachineDemo from './StateMachineDemo.vue'
 import GanttDemo from './GanttDemo.vue'
 import PipelineDemo from './PipelineDemo.vue'
 import MemoryDemo from './MemoryDemo.vue'
+import FlashcardsDemo from './FlashcardsDemo.vue'
 import SvgSketch from './SvgSketch.vue'
 import ThreePlayground from './ThreePlayground.vue'
 
@@ -29,6 +30,7 @@ export type WidgetGroup =
   | 'Charts & Plots'
   | 'Diagrams'
   | 'Math & Simulation'
+  | 'Study & Practice'
   | '3D & Explainers'
   | 'Templates & Canvases'
 
@@ -36,6 +38,7 @@ export const widgetGroupOrder: WidgetGroup[] = [
   'Charts & Plots',
   'Diagrams',
   'Math & Simulation',
+  'Study & Practice',
   '3D & Explainers',
   'Templates & Canvases',
 ]
@@ -153,6 +156,13 @@ export const widgets: WidgetEntry[] = [
     lead: 'Door lock states, transitions and a self-loop',
     group: 'Diagrams',
     component: StateMachineDemo,
+  },
+  {
+    slug: 'flashcards-demo',
+    title: 'Flashcards',
+    lead: 'Flip-and-reveal study deck with navigation',
+    group: 'Study & Practice',
+    component: FlashcardsDemo,
   },
   {
     slug: 'math-demo',

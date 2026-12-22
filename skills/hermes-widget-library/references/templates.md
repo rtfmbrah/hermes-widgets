@@ -181,6 +181,10 @@ No props; self-contained example of the calculator pattern: reactive numeric inp
 
 For free 3D scenes copy `ThreePlayground.vue`'s scene-building in `onReady`; for explainer scenes follow `references/explainers.md`.
 
+## Flashcards (`src/components/study/Flashcards.vue`, `flashcards.ts`)
+
+Props: `cards` (`Flashcard`: `id`, `front`, `back`, optional `hint`, `tag`), `startIndex` (`0`), `wrap` (`true`), `label`. Interactive deck with tag pill, `1 / n` counter, progress bar, question + optional hint, answer panel toggled by Show/Hide answer, previous/next buttons. Changing cards resets the reveal; wrapped navigation is on by default. Question and answer areas have compact/desktop minimum heights so the panel stays stable across the deck. Demo: `src/widgets/FlashcardsDemo.vue` (four OS cards; 336 px desktop / 380 px mobile; export ~129 kB).
+
 ## StepStage (`src/components/scrolly/StepStage.vue`)
 
 ```ts

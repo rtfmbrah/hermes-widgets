@@ -54,6 +54,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Compound-interest calculator | `src/widgets/CompoundInterest.vue` |
 | 3D scene template (lights, camera, orbit controls) | `src/components/three/ThreeScene.vue` + `src/components/three/types.ts` |
 | 3D playground widget | `src/widgets/ThreePlayground.vue` |
+| Flashcard deck (reveal answer, prev/next, progress) | `src/components/study/Flashcards.vue`, `flashcards.ts` |
 | Step timeline / explainer controls | `src/components/scrolly/StepStage.vue` |
 | WebGL explainer examples | `src/widgets/ExplainerDemo.vue`, `src/widgets/HandshakeDemo.vue` |
 | SVG canvas template | `src/components/svg/SvgStage.vue` |
@@ -64,7 +65,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Showcase shell and layout | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
 | Single-file export script | `scripts/export-widget.mjs` |
 
-Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `DijkstraDemo`, `StateMachineDemo`, `PipelineDemo`, `MemoryDemo`, `GanttDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
+Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `DijkstraDemo`, `StateMachineDemo`, `PipelineDemo`, `MemoryDemo`, `FlashcardsDemo`, `GanttDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
 
 ## Build a new widget
 
@@ -98,6 +99,7 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathD
 - **`FunctionPlot`** — wraps `LinePlot` + `expression.ts`; accepts LaTeX like `\sin(x)`, `\int_{0}^{x} \sin(t)\,dt`, `\mathrm{Si}(x)`, constants like `\pi`. Editable inputs by default; fixed embedding via `editable=false`, `showHeader=false` and `curves`/`xMin`/`xMax`/`height`.
 - **`CompoundInterest`** — starting capital, monthly contribution, rate and term inputs plus chart; copy its input + chart layout for similar calculators.
 - **`ThreeScene`** — WebGL host: `height`, `camera-position`, `fov`, `lights`, `controls: 'orbit' | 'none'`, `bare`, `autoRotate`, and `@ready` giving `{ scene, camera, renderer, element, onFrame, invalidate, dispose }`. Default orbit is free (drag rotate + wheel zoom). For explainer scenes only, pass `rotate-limit` (> 0 rad), `pitch-limit`, `zoom-min`, `zoom-max` for damped limited orbit with rubber-band spring-back. With `bare` + `height="100%"`, the parent must have real height.
+- **`Flashcards`** — interactive study deck: `cards` (`id`, `front`, `back`, optional `hint`/`tag`), `startIndex`, `wrap`, `label`; reveal toggle, previous/next, progress bar and stable card heights. Demo: `FlashcardsDemo.vue` (slug `flashcards-demo`, four OS cards, ~336 px desktop / ~380 px mobile).
 - **`StepStage`** — step timeline template: `steps` (`label`, `caption`, `duration`), `autoplay`, `loop`, `interval`, `aspect`, `height`, `showControls`, `aria-label`; slot receives `{ index, step, progress, playing, count }`; emits `change(index)`. Renders title/caption, prev/play/next, counter and a full-width scrubber. Use `aspect="680 / 210"` for explainers (≈287 px stage at 928 px width, total ≈373 px). Pause via `.sv-btn[aria-label=Pause]`.
 - **`SvgStage`** — responsive SVG canvas for diagrams/sketches; slotted SVG content is styled with `:slotted(.sg-*)`. Use `preserveAspectRatio="xMidYMid meet"`, not `slice`, to avoid cropped labels at 360 px.
 - **`ThreePlayground` / `EmbedDemos`** — interactive 3D playground and fixed embed examples. Keep free OrbitControls here; do not pass limited-orbit props.

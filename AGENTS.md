@@ -38,10 +38,11 @@ If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-t
 | Math templates (KaTeX, matrix, vector field, 3D surface, Taylor) | `src/components/math/Formula.vue`, `src/components/math/Derivation.vue`, `src/components/math/MatrixTransform.vue`, `src/components/math/VectorField.vue`, `src/components/math/SurfacePlot.vue`, `src/components/math/TaylorApprox.vue` |
 | KaTeX fonts/stylesheet trim | `src/assets/katex.css`, `scripts/trim-katex-css.mjs` |
 | Function plot + math parser | `src/widgets/FunctionPlot.vue`, `src/lib/math/expression.ts` |
-| Demos (charts, sequence, timing, math) | `src/widgets/ScatterDemo.vue`, `src/widgets/HeatmapDemo.vue`, `src/widgets/SparklineDemo.vue`, `src/widgets/BarChartDemo.vue`, `src/widgets/SequenceDemo.vue`, `src/widgets/TimingDemo.vue`, `src/widgets/DijkstraDemo.vue`, `src/widgets/StateMachineDemo.vue`, `src/widgets/PipelineDemo.vue`, `src/widgets/MemoryDemo.vue`, `src/widgets/GanttDemo.vue`, `src/widgets/MathDemo.vue`, `src/widgets/MatrixDemo.vue`, `src/widgets/VectorFieldDemo.vue`, `src/widgets/SurfaceDemo.vue`, `src/widgets/TaylorDemo.vue` |
+| Demos (charts, sequence, timing, math) | `src/widgets/ScatterDemo.vue`, `src/widgets/HeatmapDemo.vue`, `src/widgets/SparklineDemo.vue`, `src/widgets/BarChartDemo.vue`, `src/widgets/SequenceDemo.vue`, `src/widgets/TimingDemo.vue`, `src/widgets/DijkstraDemo.vue`, `src/widgets/StateMachineDemo.vue`, `src/widgets/PipelineDemo.vue`, `src/widgets/MemoryDemo.vue`, `src/widgets/FlashcardsDemo.vue`, `src/widgets/GanttDemo.vue`, `src/widgets/MathDemo.vue`, `src/widgets/MatrixDemo.vue`, `src/widgets/VectorFieldDemo.vue`, `src/widgets/SurfaceDemo.vue`, `src/widgets/TaylorDemo.vue` |
 | Finance/what-if example | `src/widgets/CompoundInterest.vue` |
 | 3D template | `src/components/three/ThreeScene.vue`, `src/components/three/types.ts` |
 | 3D playground | `src/widgets/ThreePlayground.vue` |
+| Flashcard template | `src/components/study/Flashcards.vue`, `src/components/study/flashcards.ts` |
 | Step timeline template | `src/components/scrolly/StepStage.vue` |
 | WebGL explainers | `src/widgets/ExplainerDemo.vue`, `src/widgets/HandshakeDemo.vue` |
 | SVG canvas + sketches | `src/components/svg/SvgStage.vue`, `src/widgets/SvgSketch.vue`, `HexPortsDiagram.vue`, `ModularDeployment.vue` |

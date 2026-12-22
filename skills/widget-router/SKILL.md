@@ -67,6 +67,7 @@ If unsure, give the short text answer and offer the visual as a next step.
 | Taylor/Maclaurin series, polynomial approximation, convergence | `TaylorApprox.vue` | `TaylorDemo.vue`; supply target `f` and term functions; controlled `count` drives the slider |
 | Compound interest, growth, rates and contributions | `CompoundInterest.vue` | Editable inputs + `LinePlot`; adapt for similar what-if calculators |
 | 3D object/model viewer, free inspect, rotate and zoom | `ThreePlayground.vue` or `ThreeScene.vue` with `controls="orbit"` | Default free OrbitControls; no `rotate-limit` |
+| Flashcards, quiz cards, reveal-answer study decks | `Flashcards.vue` | `FlashcardsDemo.vue`; cards with front/back/hint/tag, prev/next, progress |
 | Step-by-step "how X works" with ordered phases, ideally 3D | `StepStage.vue` + `ThreeScene.vue` | Copy `ExplainerDemo.vue` or `HandshakeDemo.vue`; limited orbit, full-width timeline |
 | Ordered explanation that is clear in 2.5D/SVG without WebGL | `StepStage.vue` + inline SVG/CSS | Same timeline/controls, lighter scene; finish animations with keyed CSS |
 | Fixed showcase of a template without inputs | `EmbedDemos.vue` pattern | Set `editable=false`, `showControls=false`, `showHeader=false` and pass fixed props |
