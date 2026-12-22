@@ -35,12 +35,12 @@ const cards: Flashcard[] = [
 </script>
 
 <template>
-  <div class="hw-scope @container p-4 pb-3">
+  <div class="hw-scope hw-widget">
     <div class="min-w-0">
-      <h2 class="text-[15px] font-semibold">
+      <h2 class="hw-title">
         Operating Systems Flashcards
       </h2>
-      <p class="mt-0.5 text-xs text-muted-foreground">
+      <p class="hw-lead">
         Show answer flips the card; arrows move it through the deck
       </p>
     </div>

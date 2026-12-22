@@ -55,13 +55,13 @@ const correlation = computed(() => {
 </script>
 
 <template>
-  <div class="hw-scope @container p-4 pb-3">
+  <div class="hw-scope hw-widget">
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div class="min-w-0">
-        <h2 class="text-[15px] font-semibold">
+        <h2 class="hw-title">
           Scatter Plot
         </h2>
-        <p class="mt-0.5 text-xs text-muted-foreground">
+        <p class="hw-lead">
           Kerb weight vs. fuel consumption — hover a point for details
         </p>
       </div>

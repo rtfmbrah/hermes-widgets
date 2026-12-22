@@ -8,12 +8,12 @@ const latency = [230, 225, 238, 221, 214, 219, 208, 204, 198, 201, 193, 190, 188
 </script>
 
 <template>
-  <div class="hw-scope @container p-4 pb-3">
+  <div class="hw-scope hw-widget">
     <div class="min-w-0">
-      <h2 class="text-[15px] font-semibold">
+      <h2 class="hw-title">
         Metrics at a Glance
       </h2>
-      <p class="mt-0.5 text-xs text-muted-foreground">
+      <p class="hw-lead">
         KPI cards with sparklines — synthetic two-week window
       </p>
     </div>

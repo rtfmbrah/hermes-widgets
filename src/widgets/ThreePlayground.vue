@@ -100,11 +100,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="hw-scope @container p-4 pb-3">
-    <h2 v-if="showHeader" class="text-[15px] font-semibold">
+  <div class="hw-scope hw-widget">
+    <h2 v-if="showHeader" class="hw-title">
       3D View: Three.js Template
     </h2>
-    <p v-if="showHeader" class="mt-0.5 text-xs text-muted-foreground">
+    <p v-if="showHeader" class="hw-lead">
       Renderer, camera, lights and orbit controls come from the template — scene and controls live in the widget.
     </p>
 

@@ -156,12 +156,12 @@ function onStep(index: number) {
 </script>
 
 <template>
-  <div class="hw-scope @container p-4 pb-3">
+  <div class="hw-scope hw-widget">
     <div class="min-w-0">
-      <h2 class="text-[15px] font-semibold">
+      <h2 class="hw-title">
         Dijkstra's Algorithm
       </h2>
-      <p class="mt-0.5 text-xs text-muted-foreground">
+      <p class="hw-lead">
         Shortest path from A on a weighted directed graph
       </p>
     </div>

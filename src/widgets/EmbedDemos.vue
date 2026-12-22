@@ -4,11 +4,11 @@ import ThreePlayground from './ThreePlayground.vue'
 </script>
 
 <template>
-  <div class="hw-scope @container p-4 pb-3">
-    <h2 class="text-[15px] font-semibold">
+  <div class="hw-scope hw-widget">
+    <h2 class="hw-title">
       Fixed embed
     </h2>
-    <p class="mt-0.5 text-xs text-muted-foreground">
+    <p class="hw-lead">
       The same templates without inputs or controls: function baked in, 3D model fixed.
     </p>
 

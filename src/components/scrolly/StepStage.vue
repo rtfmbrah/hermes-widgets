@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ChevronLeft, ChevronRight, Pause, Play } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
 
 export interface StepMeta {
   label?: string
@@ -184,7 +186,7 @@ defineExpose({ goTo, next, prev, play, pause, toggle, seek: applyFraction })
 
 <template>
   <div
-    class="hw-stepstage rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#7c6cf0]/40"
+    class="hw-stepstage rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
     role="group"
     :aria-label="ariaLabel"
     tabindex="0"
@@ -243,7 +245,7 @@ defineExpose({ goTo, next, prev, play, pause, toggle, seek: applyFraction })
       >
         <div class="sv-track absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full">
           <div
-            class="sv-fill h-full rounded-full bg-[#7c6cf0]"
+            class="sv-fill h-full rounded-full"
             :class="{ 'is-dragging': dragging }"
             :style="{ width: `${totalProgress * 100}%` }"
           />
@@ -255,31 +257,22 @@ defineExpose({ goTo, next, prev, play, pause, toggle, seek: applyFraction })
           :style="{ left: `${(i / count) * 100}%` }"
         />
         <span
-          class="sv-thumb pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#7c6cf0] bg-card shadow-sm"
+          class="sv-thumb pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-card"
           :style="{ left: `${totalProgress * 100}%` }"
         />
       </div>
 
       <div class="mt-1 flex items-center gap-1.5">
-        <button type="button" class="sv-btn" aria-label="Previous step" title="Back (←)" @click="prev">
-          <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M10 3.5L5.5 8L10 12.5" />
-          </svg>
-        </button>
-        <button type="button" class="sv-btn" :aria-label="playing ? 'Pause' : 'Play'" :title="playing ? 'Pause (Space)' : 'Play (Space)'" @click="toggle">
-          <svg v-if="playing" viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="currentColor">
-            <rect x="4" y="3" width="3" height="10" rx="1" />
-            <rect x="9" y="3" width="3" height="10" rx="1" />
-          </svg>
-          <svg v-else viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="currentColor">
-            <path d="M5 2.8v10.4a.6.6 0 0 0 .92.5l8.1-5.2a.6.6 0 0 0 0-1l-8.1-5.2a.6.6 0 0 0-.92.5Z" />
-          </svg>
-        </button>
-        <button type="button" class="sv-btn" aria-label="Next step" title="Forward (→)" @click="next">
-          <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M6 3.5L10.5 8L6 12.5" />
-          </svg>
-        </button>
+        <Button variant="outline" size="icon-sm" class="sv-btn" aria-label="Previous step" title="Back (←)" @click="prev">
+          <ChevronLeft class="h-3.5 w-3.5" />
+        </Button>
+        <Button variant="outline" size="icon-sm" class="sv-btn" :aria-label="playing ? 'Pause' : 'Play'" :title="playing ? 'Pause (Space)' : 'Play (Space)'" @click="toggle">
+          <Pause v-if="playing" class="h-3.5 w-3.5" />
+          <Play v-else class="h-3.5 w-3.5" />
+        </Button>
+        <Button variant="outline" size="icon-sm" class="sv-btn" aria-label="Next step" title="Forward (→)" @click="next">
+          <ChevronRight class="h-3.5 w-3.5" />
+        </Button>
 
         <span class="ml-1.5 truncate text-[11px] text-muted-foreground">{{ current.label }}</span>
         <span class="ml-auto text-[10.5px] tabular-nums text-muted-foreground">{{ index + 1 }} / {{ count }}</span>
@@ -334,15 +327,17 @@ defineExpose({ goTo, next, prev, play, pause, toggle, seek: applyFraction })
   background: color-mix(in oklab, var(--h-fg) 32%, transparent);
 }
 .sv-timeline:hover .sv-track {
-  box-shadow: 0 0 0 1px color-mix(in oklab, #7c6cf0 25%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--h-acc) 25%, transparent);
 }
 .sv-fill {
+  background: var(--h-acc);
   transition: width 0.08s linear;
 }
 .sv-fill.is-dragging {
   transition: none;
 }
 .sv-thumb {
+  border-color: var(--h-acc);
   transition: scale 0.15s ease;
 }
 .sv-timeline:hover .sv-thumb {
@@ -352,25 +347,6 @@ defineExpose({ goTo, next, prev, play, pause, toggle, seek: applyFraction })
   scale: 1.25;
 }
 
-.sv-btn {
-  display: inline-flex;
-  height: 1.75rem;
-  width: 1.75rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.5rem;
-  border: 1px solid var(--h-bd);
-  background: var(--h-panel);
-  color: var(--h-fg);
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-.sv-btn:hover {
-  background: var(--h-subtle);
-  border-color: color-mix(in oklab, var(--h-fg) 30%, var(--h-bd));
-}
-.sv-btn:active {
-  transform: scale(0.96);
-}
 
 @media (prefers-reduced-motion: reduce) {
   .sv-fade {

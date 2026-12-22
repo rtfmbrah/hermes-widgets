@@ -43,12 +43,12 @@ const detStyle = computed(() => {
 </script>
 
 <template>
-  <div class="hw-scope @container p-4 pb-3">
+  <div class="hw-scope hw-widget">
     <div>
-      <h2 class="text-[15px] font-semibold">
+      <h2 class="hw-title">
         Matrix Transform
       </h2>
-      <p class="mt-0.5 text-xs text-muted-foreground">
+      <p class="hw-lead">
         Move the entries of a 2×2 matrix and watch the grid follow
       </p>
     </div>

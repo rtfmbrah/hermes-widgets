@@ -24,7 +24,7 @@ pnpm export                 # export all widgets
 pnpm export HandshakeDemo   # export one widget by component name
 ```
 
-Showcase URL parameters: `?theme=dark&width=360&widget=handshake-demo`.
+Showcase URL parameters: `?theme=dark&width=360&widget=handshake-demo`. Width defaults to `auto` (fluid preview sheet); `width=360` uses the narrow 360 px column.
 
 If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-tsc`), rerun it once before investigating.
 
@@ -55,9 +55,9 @@ If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-t
 ## Non-negotiables
 
 - **English only** in code, comments, error messages, README, aria labels and every visible UI string. Keep chat replies in the user's language.
-- **Root wrapper:** `<div class="hw-scope @container p-4 pb-3">`. Style with semantic tokens (`text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, etc.); never redeclare the frame-injected `--foreground`, `--muted-foreground`, `--accent`, `--border` or `--card` variables.
+- **Root wrapper:** `<div class="hw-scope hw-widget">`, with `.hw-title` and `.hw-lead` for the demo header. These shared classes live in `src/assets/index.css`; do not hand-copy the old `@container p-4 pb-3` utilities or heading text classes. Style with semantic tokens (`text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, etc.); never redeclare the frame-injected `--foreground`, `--muted-foreground`, `--accent`, `--border` or `--card` variables. Use shadcn-vue `Button` + Lucide icons for controls, `Formula` for typeset math, and the existing chart/diagram templates before styling something new.
 - **Self-contained:** no external fonts, CDNs, scripts or remote images. Everything inline.
-- **Responsive via container queries** (`@min-[620px]:...`), not viewport breakpoints. Avoid shadcn-vue portaled components (Select, Tooltip, Popover) inside widgets — they leave `.hw-scope` and lose theme variables.
+- **Responsive via container queries** (`@min-[620px]:...`), not viewport breakpoints. `.hw-widget` provides the inline-size container; if you need a different container, keep that wrapper. Avoid shadcn-vue portaled components (Select, Tooltip, Popover) inside widgets — they leave `.hw-scope` and lose theme variables.
 - **Compact:** aim for ≤ 380 px total height at desktop chat width (explainers use `StepStage` `aspect="680 / 210"`, ~373 px total at 928 px width), no horizontal overflow at 360 px, no internal scroll containers. Keep `html, body { overflow: hidden; }` in `src/assets/index.css` so the preview iframe cannot pick up a stray scrollbar.
 - **Motion:** animate only `opacity` and `transform`; no height animations. Avoid `<Transition mode="out-in">` for text; use keyed elements with CSS animations. Never put a CSS transition on `.sv-thumb`'s `left`; only `scale` animates on hover.
 - **3D controls:** `ThreeScene` defaults to free OrbitControls. Pass `rotate-limit`, `pitch-limit`, `zoom-min`, `zoom-max` only in explainer demos (`ExplainerDemo`, `HandshakeDemo`), never in `ThreePlayground` or `EmbedDemos`.

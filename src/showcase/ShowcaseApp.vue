@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { ChevronRight } from '@lucide/vue'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { widgetGroupOrder, widgets } from '@/widgets/registry'
 import type { WidgetGroup } from '@/widgets/registry'
 
 type Theme = 'light' | 'dark'
-type FrameWidth = '960' | '360'
+type FrameWidth = 'auto' | '360'
 
 const params = new URLSearchParams(location.search)
 
@@ -13,7 +14,7 @@ const activeSlug = ref(
   widgets.find(w => w.slug === params.get('widget'))?.slug ?? widgets[0]!.slug,
 )
 const theme = ref<Theme>(params.get('theme') === 'dark' ? 'dark' : 'light')
-const width = ref<FrameWidth>(params.get('width') === '360' ? '360' : '960')
+const width = ref<FrameWidth>(params.get('width') === '360' ? '360' : 'auto')
 
 watch([theme, width, activeSlug], () => {
   const q = new URLSearchParams({ theme: theme.value, width: width.value, widget: activeSlug.value })
@@ -81,7 +82,7 @@ function setTheme(value: unknown) {
 }
 
 function setWidth(value: unknown) {
-  if (value === '960' || value === '360')
+  if (value === 'auto' || value === '360')
     width.value = value
 }
 </script>
@@ -92,43 +93,39 @@ function setWidth(value: unknown) {
     :style="shellStyle"
   >
     <aside class="flex max-h-[46dvh] min-h-0 flex-col overflow-hidden border-b border-border md:max-h-none md:border-r md:border-b-0">
-      <div class="shrink-0 px-4 pt-4 pb-2">
-        <div class="text-sm font-semibold">
-          Widget Workshop
+      <div class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
+        <div class="min-w-0">
+          <div class="truncate text-[13px] font-semibold">
+            Widget Workshop
+          </div>
+          <div class="truncate text-[11px] text-muted-foreground">
+            Local component previews
+          </div>
         </div>
-        <div class="mt-0.5 text-[11.5px] text-muted-foreground">
-          Vue · shadcn-vue · HMR
-        </div>
+        <span class="shrink-0 rounded-md border border-border px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+          {{ widgets.length }}
+        </span>
       </div>
 
-      <nav class="showcase-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label="Widget groups">
-        <div v-for="group in groups" :key="group.group" class="mb-1">
+      <nav class="showcase-scroll min-h-0 flex-1 overflow-y-auto px-2 py-2.5" aria-label="Widget groups">
+        <div v-for="group in groups" :key="group.group" class="mb-1 last:mb-0">
           <button
             type="button"
-            class="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[10.5px] font-semibold tracking-[0.07em] text-muted-foreground uppercase transition-colors hover:bg-secondary/60 hover:text-foreground"
+            class="flex h-8 w-full items-center justify-between gap-2 rounded-lg px-2 text-left text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground"
             :aria-expanded="openGroups[group.group]"
             @click="toggleGroup(group.group)"
           >
             <span class="truncate">{{ group.group }}</span>
             <span class="flex shrink-0 items-center gap-1.5">
-              <span class="text-[10px] font-medium tracking-normal normal-case opacity-60">{{ group.items.length }}</span>
-              <svg
-                viewBox="0 0 16 16"
+              <span class="text-[10.5px] tabular-nums opacity-70">{{ group.items.length }}</span>
+              <ChevronRight
                 class="h-3.5 w-3.5 transition-transform duration-150"
                 :class="openGroups[group.group] ? 'rotate-90' : ''"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M6 3.5 10.5 8 6 12.5" />
-              </svg>
+              />
             </span>
           </button>
 
-          <div v-show="openGroups[group.group]" class="mt-0.5 ml-1.5 space-y-0.5 border-l border-border pl-1.5">
+          <div v-show="openGroups[group.group]" class="mt-0.5 ml-2 space-y-0.5 border-l border-border py-0.5 pl-1.5">
             <button
               v-for="w in group.items"
               :key="w.slug"
@@ -137,22 +134,18 @@ function setWidth(value: unknown) {
               :class="w.slug === activeSlug ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'"
               @click="activeSlug = w.slug"
             >
-              <span class="text-[12.5px] font-medium leading-tight">{{ w.title }}</span>
-              <span class="text-[10.5px] leading-tight opacity-75">{{ w.slug }}</span>
+              <span class="text-[12px] leading-tight font-medium">{{ w.title }}</span>
+              <span class="font-mono text-[10px] leading-tight opacity-70">{{ w.slug }}</span>
             </button>
           </div>
         </div>
       </nav>
-
-      <div class="shrink-0 border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
-        Changes in src/widgets/ appear immediately.
-      </div>
     </aside>
 
     <main class="flex min-h-0 min-w-0 flex-col overflow-hidden">
-      <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+      <div class="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 md:px-6">
         <div class="min-w-0">
-          <div class="truncate text-sm font-semibold">
+          <div class="truncate text-[13.5px] font-semibold">
             {{ active.title }}
           </div>
           <div class="truncate text-[11.5px] text-muted-foreground">
@@ -185,8 +178,8 @@ function setWidth(value: unknown) {
             aria-label="Width"
             @update:model-value="setWidth"
           >
-            <ToggleGroupItem value="960">
-              960 px
+            <ToggleGroupItem value="auto">
+              Auto
             </ToggleGroupItem>
             <ToggleGroupItem value="360">
               360 px
@@ -196,20 +189,20 @@ function setWidth(value: unknown) {
       </div>
 
       <div ref="scrollRef" class="showcase-scroll min-h-0 flex-1 overflow-y-auto">
-        <div class="flex justify-center p-4">
+        <div
+          class="mx-auto flex w-full flex-col px-4 py-4 md:px-6 md:py-5"
+          :class="width === '360' ? 'max-w-[426px]' : ''"
+        >
           <div
-            class="w-full transition-[max-width] duration-200 ease-out"
-            :style="{ maxWidth: `${width}px` }"
+            class="w-full rounded-xl border border-border p-2"
+            :style="{ background: palette.frameBg }"
           >
-            <div
-              class="rounded-xl border border-dashed border-border p-2"
-              :style="{ background: palette.frameBg }"
-            >
-              <component :is="active.component" :key="active.slug" class="panel-swap" />
-            </div>
-            <div class="mt-2 px-1 text-[11px] text-muted-foreground">
-              Export: <code>pnpm export</code> → dist/widgets/{{ active.slug }}.html
-            </div>
+            <component :is="active.component" :key="active.slug" class="panel-swap" />
+          </div>
+
+          <div class="mt-2 flex items-center justify-between gap-3 px-1 font-mono text-[10.5px] text-muted-foreground">
+            <span class="truncate">dist/widgets/{{ active.slug }}.html</span>
+            <span class="shrink-0">{{ width === '360' ? '360 px' : 'Auto' }}</span>
           </div>
         </div>
       </div>

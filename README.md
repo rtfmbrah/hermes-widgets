@@ -20,7 +20,7 @@ pnpm export HexPortsDiagram   # build one widget
 pnpm typecheck                # vue-tsc
 ```
 
-Showcase URL parameters: `?theme=dark&width=360&widget=modular-deployment`. The sidebar groups widgets into collapsible categories (from `group` in `registry.ts`, ordered by `widgetGroupOrder`); sidebar and main view scroll independently.
+Showcase URL parameters: `?theme=dark&width=360&widget=modular-deployment`. Default width is `auto` (fluid preview sheet, full main column); `width=360` renders a 360 px widget column. The sidebar groups widgets into collapsible categories (from `group` in `registry.ts`, ordered by `widgetGroupOrder`); sidebar and main view scroll independently.
 
 ## Layout
 
@@ -67,7 +67,7 @@ Example widgets using these blocks: `FunctionPlot.vue` (editable curves with Liv
 
 ## Widget rules
 
-- Root element is `<div class="hw-scope @container p-4 pb-3">`.
+- Root element is `<div class="hw-scope hw-widget">`; `.hw-widget` and `.hw-title` / `.hw-lead` live in `src/assets/index.css` and are shared by every widget demo. Use shadcn-vue `Button` with Lucide icons for controls instead of ad-hoc button CSS.
 - Colors only via semantic tokens (`text-foreground`, `text-muted-foreground`, `text-primary`, `border-border`, `bg-card`). They run through the `--h-*` aliases in `.hw-scope`, which read the variables injected by the Hermes frame (`--foreground`, `--muted-foreground`, `--accent`, `--border`, `--card`). Never define those names on `:root` yourself.
 - Responsive via container queries (`@min-[620px]:...`), not viewport breakpoints: in the showcase the frame is a container inside a wide window.
 - Animate only `opacity`/`transform` (no height animations; the frame docks to content height). Avoid `mode="out-in"` transitions for text: a keyed span with a CSS animation (`class="swap"`) is robust against dropped rAF frames. `prefers-reduced-motion` is covered globally.

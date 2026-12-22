@@ -29,7 +29,7 @@ pnpm export              # all widgets
 pnpm export HandshakeDemo # one widget by component name
 ```
 
-Showcase URL parameters: `?theme=dark&width=360&widget=handshake-demo`.
+Showcase URL parameters: `?theme=dark&width=360&widget=handshake-demo`. Width defaults to `auto` (fluid preview sheet); `width=360` uses the narrow 360 px column.
 
 Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`http://localhost:5173`); another machine can edit a copy and `scp` files over, then run `pnpm typecheck` and `pnpm export` on the peecee repo.
 
@@ -70,7 +70,7 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathD
 ## Build a new widget
 
 1. Route the request with `widget-router`; if it is not visual, skip the widget.
-2. Create `src/widgets/<PascalName>.vue` with root `<div class="hw-scope @container p-4 pb-3">`. Use semantic Tailwind tokens (`text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, `bg-secondary`) and shadcn-vue components already in the repo. Avoid portaled shadcn components (Select, Tooltip, Popover) — they leave `.hw-scope` and lose the `--h-*` variables.
+2. Create `src/widgets/<PascalName>.vue` with root `<div class="hw-scope hw-widget">` and a demo header using `.hw-title` and `.hw-lead` (all shared classes live in `src/assets/index.css`). Use semantic Tailwind tokens (`text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, `bg-secondary`), shadcn-vue `Button` + Lucide icons, `Formula` for math, and the existing chart/diagram templates already in the repo. Avoid portaled shadcn components (Select, Tooltip, Popover) — they leave `.hw-scope` and lose the `--h-*` variables.
 3. Register it in `src/widgets/registry.ts` with a kebab-case `slug` matching the export filename, plus `title` and `lead`. Completion check: `pnpm dev` shows the widget in the showcase.
 4. Make it responsive with container queries (`@min-[620px]:...`), not viewport breakpoints. Keep visible UI text English. No external fonts, scripts, CDNs or image URLs.
 5. Keep height compact: target ≤ ~380 px total at desktop chat width and no horizontal overflow at 360 px. Avoid internal scroll containers; the preview frame sizes from content height.
@@ -100,7 +100,7 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathD
 - **`CompoundInterest`** — starting capital, monthly contribution, rate and term inputs plus chart; copy its input + chart layout for similar calculators.
 - **`ThreeScene`** — WebGL host: `height`, `camera-position`, `fov`, `lights`, `controls: 'orbit' | 'none'`, `bare`, `autoRotate`, and `@ready` giving `{ scene, camera, renderer, element, onFrame, invalidate, dispose }`. Default orbit is free (drag rotate + wheel zoom). For explainer scenes only, pass `rotate-limit` (> 0 rad), `pitch-limit`, `zoom-min`, `zoom-max` for damped limited orbit with rubber-band spring-back. With `bare` + `height="100%"`, the parent must have real height.
 - **`Flashcards`** — interactive study deck: `cards` (`id`, `front`, `back`, optional `hint`/`tag`), `startIndex`, `wrap`, `label`; narrow centered stack (max 335 px card, two fanned neutral under-cards, no shadow), 3D `rotateY` flip on Show/Hide answer, deck-swipe previous/next animations, shadcn outline Buttons with Lucide icons, left-aligned demo header, progress bar and fixed 228 px card height. Demo: `FlashcardsDemo.vue` (slug `flashcards-demo`, four OS cards, ~346 px desktop / ~362 px mobile).
-- **`StepStage`** — step timeline template: `steps` (`label`, `caption`, `duration`), `autoplay`, `loop`, `interval`, `aspect`, `height`, `showControls`, `aria-label`; slot receives `{ index, step, progress, playing, count }`; emits `change(index)`. Renders title/caption, prev/play/next, counter and a full-width scrubber. Use `aspect="680 / 210"` for explainers (≈287 px stage at 928 px width, total ≈373 px). Pause via `.sv-btn[aria-label=Pause]`.
+- **`StepStage`** — step timeline template: `steps` (`label`, `caption`, `duration`), `autoplay`, `loop`, `interval`, `aspect`, `height`, `showControls`, `aria-label`; slot receives `{ index, step, progress, playing, count }`; emits `change(index)`. Renders title/caption, prev/play/next, counter and a full-width scrubber. Use `aspect="680 / 210"` for explainers (≈287 px stage at 928 px width, total ≈373 px). Pause via `.sv-btn[aria-label=Pause]` (the class sits on a shared shadcn outline `Button`; controls use Lucide icons).
 - **`SvgStage`** — responsive SVG canvas for diagrams/sketches; slotted SVG content is styled with `:slotted(.sg-*)`. Use `preserveAspectRatio="xMidYMid meet"`, not `slice`, to avoid cropped labels at 360 px.
 - **`ThreePlayground` / `EmbedDemos`** — interactive 3D playground and fixed embed examples. Keep free OrbitControls here; do not pass limited-orbit props.
 

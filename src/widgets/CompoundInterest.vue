@@ -56,11 +56,11 @@ const formatHoverX = (v: number) => `${formatNumber(v, 1)} yr`
 </script>
 
 <template>
-  <div class="hw-scope @container p-4 pb-3">
-    <h2 class="text-[15px] font-semibold">
+  <div class="hw-scope hw-widget">
+    <h2 class="hw-title">
       Compound Interest
     </h2>
-    <p class="mt-0.5 text-xs text-muted-foreground">
+    <p class="hw-lead">
       Monthly compounding, contributions at the end of each month.
     </p>
 

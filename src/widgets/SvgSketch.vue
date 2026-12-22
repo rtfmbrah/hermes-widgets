@@ -3,11 +3,11 @@ import SvgStage from '@/components/svg/SvgStage.vue'
 </script>
 
 <template>
-  <div class="hw-scope @container p-4 pb-3">
-    <h2 class="text-[15px] font-semibold">
+  <div class="hw-scope hw-widget">
+    <h2 class="hw-title">
       SVG Sketch: Control Loop
     </h2>
-    <p class="mt-0.5 text-xs text-muted-foreground">
+    <p class="hw-lead">
       Free SVG canvas via <span class="font-mono text-[11px]">SvgStage</span> — lines, shapes, arrows and labels using the <span class="font-mono text-[11px]">sg-*</span> classes.
     </p>
 

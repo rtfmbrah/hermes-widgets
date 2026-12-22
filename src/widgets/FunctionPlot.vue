@@ -172,11 +172,11 @@ function previewTex(expr: string) {
 </script>
 
 <template>
-  <div class="hw-scope @container p-4 pb-3">
-    <h2 v-if="showHeader" class="text-[15px] font-semibold">
+  <div class="hw-scope hw-widget">
+    <h2 v-if="showHeader" class="hw-title">
       Function Plot
     </h2>
-    <p v-if="showHeader" class="mt-0.5 text-xs text-muted-foreground">
+    <p v-if="showHeader" class="hw-lead">
       Enter functions as text or LaTeX, e.g. <span class="font-mono text-[11px]">\frac{\sin(x)}{x}</span>, <span class="font-mono text-[11px]">\operatorname{Si}(x)</span> or <span class="font-mono text-[11px]">\int_{0}^{x} \frac{\sin(t)}{t}\,dt</span>. x in radians.
     </p>
 

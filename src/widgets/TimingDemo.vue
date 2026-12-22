@@ -41,13 +41,13 @@ const markers: TimingMarker[] = Array.from({ length: 8 }, (_, index) => ({
 </script>
 
 <template>
-  <div class="hw-scope @container p-4 pb-3">
+  <div class="hw-scope hw-widget">
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div class="min-w-0">
-        <h2 class="text-[15px] font-semibold">
+        <h2 class="hw-title">
           SPI Mode 0 Transaction
         </h2>
-        <p class="mt-0.5 text-xs text-muted-foreground">
+        <p class="hw-lead">
           Master sends 0xA6, slave answers 0x59 — MSB first
         </p>
       </div>

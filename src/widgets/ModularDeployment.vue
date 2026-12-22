@@ -37,11 +37,11 @@ const modules = [
 </script>
 
 <template>
-  <div class="hw-scope @container p-4 pb-3">
-    <h2 class="text-[15px] font-semibold">
+  <div class="hw-scope hw-widget">
+    <h2 class="hw-title">
       Modular → Microservice: only the adapter changes
     </h2>
-    <p class="mt-0.5 text-xs text-muted-foreground">
+    <p class="hw-lead">
       Three modules, the same core code. The only difference is the adapter that mediates between them.
     </p>
 

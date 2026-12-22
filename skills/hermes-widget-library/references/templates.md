@@ -143,7 +143,7 @@ Props: `curves?: Array<{ expr: string; color?: string; name?: string }>`, `xMin?
 
 ```vue
 <FunctionPlot
-  :curves="[{ expr: '\\int_{0}^{x} \\sin(t)\\,dt', color: '#7c6cf0' }]"
+  :curves="[{ expr: '\\int_{0}^{x} \\sin(t)\\,dt', color: 'var(--h-acc)' }]"
   x-min="0"
   x-max="12"
   :editable="false"
@@ -210,7 +210,7 @@ Keep `preserveAspectRatio="xMidYMid meet"` and give labels enough space at narro
 
 ## Theme and tokens (`src/assets/index.css`)
 
-`.hw-scope` defines `--h-panel`, `--h-card`, `--h-bd`, `--h-fg`, `--h-mut`, `--h-acc` mapped from the frame-injected `--foreground`, `--muted-foreground`, `--accent`, `--border`, `--card`. Never redeclare those five frame names in `:root`. Tailwind semantic utilities (`bg-card`, `text-muted-foreground`, `border-border`, …) map through `@theme inline`. `@source "../widgets"`, `@source "../showcase"` and `@source "../components"` must stay present or Tailwind drops classes from exported widgets. Accent color in charts is typically `#7c6cf0`; change per widget via series `color` or `--h-acc`.
+`.hw-scope` defines `--h-panel`, `--h-card`, `--h-bd`, `--h-fg`, `--h-mut`, `--h-acc` mapped from the frame-injected `--foreground`, `--muted-foreground`, `--accent`, `--border`, `--card`. Never redeclare those five frame names in `:root`. Tailwind semantic utilities (`bg-card`, `text-muted-foreground`, `border-border`, …) map through `@theme inline`. `@source "../widgets"`, `@source "../showcase"` and `@source "../components"` must stay present or Tailwind drops classes from exported widgets. `.hw-widget` (inline-size container + padding), `.hw-title` and `.hw-lead` are shared in `src/assets/index.css`; `.hw-scope` also defines `--radius-sm`…`--radius-4xl` because `@theme inline` does not emit those variables (shadcn controls with `rounded-[min(var(--radius-md),12px)]` otherwise render square). Use `var(--h-acc)` or explicit series colors; never hardcode `#7c6cf0` in library chrome. Controls use shadcn `Button` + Lucide icons and animate with `transition-colors`, not `transition-all`.
 
 ## Fixed embeds (`src/widgets/EmbedDemos.vue`)
 

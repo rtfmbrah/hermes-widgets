@@ -58,12 +58,12 @@ const rows: PipelineRow[] = [
 </script>
 
 <template>
-  <div class="hw-scope @container p-4 pb-3">
+  <div class="hw-scope hw-widget">
     <div class="min-w-0">
-      <h2 class="text-[15px] font-semibold">
+      <h2 class="hw-title">
         Five-Stage Pipeline
       </h2>
-      <p class="mt-0.5 text-xs text-muted-foreground">
+      <p class="hw-lead">
         Load-use hazard on r1 freezes IF and ID for one cycle; forwarding covers the rest
       </p>
     </div>

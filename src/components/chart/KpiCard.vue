@@ -23,7 +23,7 @@ const deltaStyle = computed(() => {
 <template>
   <div class="min-w-0 rounded-lg border border-border bg-card px-3 py-2.5">
     <div class="flex items-start justify-between gap-2">
-      <span class="inline-flex min-w-0 items-center gap-1.5 text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+      <span class="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
         <span v-if="color" class="inline-block size-1.5 shrink-0 rounded-full" :style="{ background: color }" />
         <span class="truncate">{{ label }}</span>
       </span>

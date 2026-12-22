@@ -135,7 +135,7 @@ function toggle() {
     <div class="fc-controls">
       <Button
         variant="outline"
-        size="icon"
+        size="icon-sm"
         aria-label="Previous card"
         :disabled="!canPrev"
         @click="prev"
@@ -145,17 +145,18 @@ function toggle() {
 
       <Button
         variant="outline"
-        class="h-8 max-w-[180px] flex-1 gap-1.5 px-3 text-[11.5px]"
+        size="sm"
+        class="max-w-[180px] flex-1"
         :aria-pressed="revealed"
         @click="toggle"
       >
-        <component :is="revealed ? EyeOff : Eye" class="h-3.5 w-3.5" />
+        <component :is="revealed ? EyeOff : Eye" />
         {{ revealed ? 'Hide answer' : 'Show answer' }}
       </Button>
 
       <Button
         variant="outline"
-        size="icon"
+        size="icon-sm"
         aria-label="Next card"
         :disabled="!canNext"
         @click="next"
@@ -260,11 +261,9 @@ function toggle() {
 }
 
 .fc-side-label {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  line-height: 1;
-  text-transform: uppercase;
+  line-height: 1.1;
   color: color-mix(in oklab, var(--h-acc) 90%, var(--h-fg));
 }
 
