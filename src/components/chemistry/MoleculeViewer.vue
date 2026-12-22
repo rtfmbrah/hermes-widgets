@@ -44,10 +44,12 @@ const tooltipEl = ref<HTMLDivElement | null>(null)
 const tooltipSize = ref({ width: 0, height: 0 })
 
 let group: THREE.Group | null = null
-let vdwGroup: THREE.Group | null = null
+let vdwShell: THREE.Mesh | null = null
+let vdwOutline: THREE.Line | null = null
+let frameCleanup: (() => void) | null = null
 let atomMeshes: THREE.Mesh[] = []
 let boundsRadius = 1
-let localAtoms: Array<{ offset: THREE.Vector3, radius: number, shellRadius: number }> = []
+let localAtoms: Array<{ offset: THREE.Vector3, radius: number, shellRadius: number, atom: Atom }> = []
 let accent = '#5b7cfa'
 let resizeObserver: ResizeObserver | null = null
 let userMoved = false
@@ -169,7 +171,8 @@ function clearGroup() {
     })
     group = null
   }
-  vdwGroup = null
+  vdwShell = null
+  vdwOutline = null
   atomMeshes = []
   localAtoms = []
   if (hoveredId.value) {
@@ -196,6 +199,33 @@ function refreshStyles() {
       material.emissiveIntensity = 0
     }
   }
+  refreshVdw()
+}
+
+function refreshVdw() {
+  if (!vdwShell || !vdwOutline) return
+  const id = hoveredId.value
+  const item = props.showVdw && props.mode === 'ball-stick' && id
+    ? localAtoms.find(entry => entry.atom.id === id)
+    : undefined
+  if (!item) {
+    vdwShell.visible = false
+    vdwOutline.visible = false
+    return
+  }
+  const position = new THREE.Vector3(...item.atom.position)
+  const color = item.atom.color ?? getElement(item.atom.element).color
+  const shellMaterial = vdwShell.material as THREE.MeshBasicMaterial
+  shellMaterial.color.set(color)
+  shellMaterial.opacity = 0.065
+  vdwShell.position.copy(position)
+  vdwShell.scale.setScalar(item.shellRadius)
+  vdwShell.visible = true
+  vdwOutline.position.copy(position)
+  vdwOutline.scale.setScalar(item.shellRadius)
+  vdwOutline.visible = true
+  const camera = api.value?.camera
+  if (camera) vdwOutline.quaternion.copy(camera.quaternion)
 }
 
 function fitCamera(resetDirection: boolean) {
@@ -226,12 +256,10 @@ function fitCamera(resetDirection: boolean) {
   let extentRight = 0
   let extentUp = 0
   let depth = 0
-  const vdwVisible = props.showVdw && props.mode === 'ball-stick'
   for (const item of localAtoms) {
-    const radius = vdwVisible ? Math.max(item.radius, item.shellRadius) : item.radius
-    extentRight = Math.max(extentRight, Math.abs(item.offset.dot(right)) + radius)
-    extentUp = Math.max(extentUp, Math.abs(item.offset.dot(viewUp)) + radius)
-    depth = Math.max(depth, Math.abs(item.offset.dot(direction)) + radius)
+    extentRight = Math.max(extentRight, Math.abs(item.offset.dot(right)) + item.radius)
+    extentUp = Math.max(extentUp, Math.abs(item.offset.dot(viewUp)) + item.radius)
+    depth = Math.max(depth, Math.abs(item.offset.dot(direction)) + item.radius)
   }
   const distance = Math.max(2.2, Math.max(extentRight / tanH, extentUp / tanV) * 1.06 + depth * 0.5)
 
@@ -279,7 +307,7 @@ function build(resetDirection: boolean) {
       ? item.atom.radius * (item.element.spaceRadius / item.element.ballRadius)
       : item.element.spaceRadius
     boundsRadius = Math.max(boundsRadius, offset.length() + Math.max(item.radius, shellRadius))
-    localAtoms.push({ offset, radius: item.radius, shellRadius })
+    localAtoms.push({ offset, radius: item.radius, shellRadius, atom: item.atom })
   }
 
   accent = resolveCssColor(current.element, '--h-acc', '#5b7cfa')
@@ -344,28 +372,42 @@ function build(resetDirection: boolean) {
   }
 
   if (props.mode === 'ball-stick') {
-    const shells = new THREE.Group()
-    for (const item of info) {
-      const shellRadius = item.atom.radius !== undefined
-        ? item.atom.radius * (item.element.spaceRadius / item.element.ballRadius)
-        : item.element.spaceRadius
-      const shell = new THREE.Mesh(
-        new THREE.SphereGeometry(shellRadius, 28, 20),
-        new THREE.MeshStandardMaterial({
-          color: item.atom.color ?? item.element.color,
-          transparent: true,
-          opacity: 0.18,
-          roughness: 0.9,
-          metalness: 0,
-          depthWrite: false,
-        }),
-      )
-      shell.position.set(...item.atom.position)
-      shells.add(shell)
+    vdwShell = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 32, 24),
+      new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.065,
+        depthWrite: false,
+      }),
+    )
+    vdwShell.visible = false
+    vdwShell.renderOrder = 2
+    nextGroup.add(vdwShell)
+
+    const outlinePoints: THREE.Vector3[] = []
+    const outlineSegments = 80
+    for (let i = 0; i <= outlineSegments; i += 1) {
+      const angle = (i / outlineSegments) * Math.PI * 2
+      outlinePoints.push(new THREE.Vector3(Math.cos(angle), Math.sin(angle), 0))
     }
-    shells.visible = props.showVdw
-    nextGroup.add(shells)
-    vdwGroup = shells
+    const outlineGeometry = new THREE.BufferGeometry().setFromPoints(outlinePoints)
+    const outlineColor = resolveCssColor(current.element, '--h-fg', '#1c1d21')
+    vdwOutline = new THREE.Line(
+      outlineGeometry,
+      new THREE.LineDashedMaterial({
+        color: outlineColor,
+        transparent: true,
+        opacity: 0.72,
+        dashSize: 0.22,
+        gapSize: 0.14,
+        depthTest: false,
+      }),
+    )
+    vdwOutline.computeLineDistances()
+    vdwOutline.visible = false
+    vdwOutline.renderOrder = 3
+    nextGroup.add(vdwOutline)
   }
 
   group = nextGroup
@@ -460,6 +502,10 @@ function onReady(ready: ThreeApi) {
   })
   resizeObserver.observe(ready.element)
 
+  frameCleanup = ready.onFrame(() => {
+    if (vdwOutline?.visible) vdwOutline.quaternion.copy(ready.camera.quaternion)
+  })
+
   build(true)
 }
 
@@ -473,13 +519,14 @@ watch(() => props.mode, () => {
 })
 
 watch(() => props.showVdw, () => {
-  if (vdwGroup) vdwGroup.visible = props.showVdw && props.mode === 'ball-stick'
-  fitCamera(false)
+  refreshVdw()
 })
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   resizeObserver = null
+  frameCleanup?.()
+  frameCleanup = null
   clearGroup()
   const current = api.value
   if (current) {

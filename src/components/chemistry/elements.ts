@@ -7,6 +7,8 @@ const ELEMENTS: Record<string, ElementInfo> = {
   N: { symbol: 'N', name: 'Nitrogen', atomicNumber: 7, atomicMass: 14.007, electronegativity: 3.04, color: '#5f86ff', ballRadius: 0.31, spaceRadius: 1.55 },
   O: { symbol: 'O', name: 'Oxygen', atomicNumber: 8, atomicMass: 15.999, electronegativity: 3.44, color: '#ee6a5e', ballRadius: 0.3, spaceRadius: 1.52 },
   F: { symbol: 'F', name: 'Fluorine', atomicNumber: 9, atomicMass: 18.998, electronegativity: 3.98, color: '#52c7a4', ballRadius: 0.27, spaceRadius: 1.47 },
+  Cu: { symbol: 'Cu', name: 'Copper', atomicNumber: 29, atomicMass: 63.546, electronegativity: 1.90, color: '#c88033', ballRadius: 0.36, spaceRadius: 1.4 },
+  Zn: { symbol: 'Zn', name: 'Zinc', atomicNumber: 30, atomicMass: 65.38, electronegativity: 1.65, color: '#7d80b0', ballRadius: 0.36, spaceRadius: 1.39 },
   Si: { symbol: 'Si', name: 'Silicon', atomicNumber: 14, atomicMass: 28.085, electronegativity: 1.90, color: '#c9a27a', ballRadius: 0.38, spaceRadius: 2.1 },
   P: { symbol: 'P', name: 'Phosphorus', atomicNumber: 15, atomicMass: 30.974, electronegativity: 2.19, color: '#e08a3c', ballRadius: 0.38, spaceRadius: 1.8 },
   S: { symbol: 'S', name: 'Sulfur', atomicNumber: 16, atomicMass: 32.06, electronegativity: 2.58, color: '#e3c04b', ballRadius: 0.38, spaceRadius: 1.8 },

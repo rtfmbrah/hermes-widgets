@@ -35,3 +35,46 @@ export interface ElementInfo {
   ballRadius: number
   spaceRadius: number
 }
+
+
+export interface ReactionState {
+  charge?: number
+  label?: string
+}
+
+export interface ReactionElectronTransfer {
+  from: string
+  to: string
+  visible?: boolean
+  progress?: number
+  count?: number
+  arc?: number
+}
+
+export interface ReactionStep {
+  label: string
+  caption: string
+  states: Record<string, ReactionState>
+  electrons?: ReactionElectronTransfer
+}
+
+export interface ReactionSpecies {
+  id: string
+  position: Vec3
+  molecule: Molecule
+}
+
+export interface ReactionDerivationStep {
+  tex: string
+  note?: string
+}
+
+export interface ReactionSpec {
+  id: string
+  name: string
+  formula: string
+  equation: string
+  species: ReactionSpecies[]
+  steps: ReactionStep[]
+  derivation: ReactionDerivationStep[]
+}

@@ -26,6 +26,7 @@ import FlashcardsDemo from './FlashcardsDemo.vue'
 import SvgSketch from './SvgSketch.vue'
 import ThreePlayground from './ThreePlayground.vue'
 import MoleculeDemo from './MoleculeDemo.vue'
+import ReactionDemo from './ReactionDemo.vue'
 
 export type WidgetGroup =
   | 'Charts & Plots'
@@ -227,6 +228,13 @@ export const widgets: WidgetEntry[] = [
     lead: 'Water, ethanol and caffeine in 3D — drag to inspect',
     group: '3D & Explainers',
     component: MoleculeDemo,
+  },
+  {
+    slug: 'reaction-demo',
+    title: 'Redox Reaction',
+    lead: 'Electron transfer from zinc to copper(II), step by step',
+    group: '3D & Explainers',
+    component: ReactionDemo,
   },
   {
     slug: 'explainer-demo',
