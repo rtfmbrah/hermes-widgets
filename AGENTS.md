@@ -6,9 +6,13 @@ Repository guide for coding agents working on Hermes Widget Library.
 
 1. Read `skills/widget-router/SKILL.md` before turning a user request into a visual. It decides whether plain text or a widget is appropriate and routes the request to the right template/component.
 2. Read `skills/hermes-widget-library/SKILL.md` before implementing. It contains the workflow, the "where to change what" map, template summaries, rules and pitfalls.
-3. Use `skills/hermes-widget-library/references/templates.md` for props and tuning points, and `references/explainers.md` for WebGL explainers built on `StepStage` + `ThreeScene`.
+3. Use `skills/hermes-widget-library/references/templates.md` for props and tuning points, and `references/explainers.md` for WebGL explainers built on `StepStage` + `ThreeScene`. Additional recipes: `references/derived-widgets.md`, `references/verification.md`, `references/chemistry-viewers.md`, `references/library-abstractions.md`. The skill also carries `scripts/build-derived.mjs` and `scripts/check-widget.py` for the Hermes-side derived-widget workflow.
 
-Keep these skills and references in sync when adding a template, changing public props, changing the height/orbit rules or adding a demo.
+Keep these skills and references in sync when adding a template, changing public props, changing the height/orbit rules or adding a demo. Also port any skill, reference or script improvement made in a Hermes profile back into `skills/hermes-widget-library/`, removing host-specific paths.
+
+## Repo sync
+
+Skill improvements made in a Hermes profile (rules, checks, templates, scripts) must be ported back into `skills/` in this repository and committed with the library change that motivated them. Keep local host paths out of the committed copy.
 
 ## Project
 
@@ -18,9 +22,9 @@ Vue 3 + Vite + Tailwind CSS v4 + shadcn-vue (reka-nova) + three.js. The dev show
 
 This repository is the reusable component library. One-off visuals requested in chat do not belong here.
 
-- **Library work:** only when Mirza explicitly asks for a reusable template, demo, registry entry or docs change, edit this repo, add the shared template/demo in `src/`, update registry/docs, verify with `pnpm typecheck` and `pnpm export`, and commit. Reusable templates live in `src/components/`; showcase demos live in `src/widgets/`.
+- **Library work:** only when the user explicitly asks for a reusable template, demo, registry entry or docs change, edit this repo, add the shared template/demo in `src/`, update registry/docs, verify with `pnpm typecheck` and `pnpm export`, and commit. Reusable templates live in `src/components/`; showcase demos live in `src/widgets/`.
 - **Derived chat widgets (default):** do **not** modify this repo, registry, skills or README. Compose the requested visual from the existing templates only, keep temporary source outside the repository (for that chat only), build a standalone HTML and attach it with `::preview`. Leave this checkout read-only and `git status` clean.
-- The library exists so an agent can derive one-off widgets from its templates without editing the library source and without needing this repository on Mirza's PC. On Hermes Agent machines the agent-side template snapshot lives in `~/.hermes/widget-lib`; build derived widgets with `node ~/.hermes/widget-lib/scripts/build-derived.mjs <source-dir> <slug>` (source folder contains `Widget.vue`; the snapshot copies only `src/components`, `src/lib`, `src/composables`, `src/assets` and `node_modules`). Do not merge a derived component back into the library unless explicitly asked.
+- The library exists so an agent can derive one-off widgets from its templates without editing the library source and without needing this repository on the build machine. On Hermes Agent machines the agent-side template snapshot lives in `~/.hermes/widget-lib`; build derived widgets with `node ~/.hermes/widget-lib/scripts/build-derived.mjs <source-dir> <slug>` (source folder contains `Widget.vue`; the snapshot copies only `src/components`, `src/lib`, `src/composables`, `src/assets` and `node_modules`) and verify them with `~/.hermes/widget-lib/scripts/check-widget.py <absolute path>`. Do not merge a derived component back into the library unless explicitly asked.
 
 ## Commands
 
@@ -85,16 +89,16 @@ If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-t
 - [ ] Router decision made (`skills/widget-router`): widget is justified and uses the simplest fitting template.
 - [ ] Widget file + `registry.ts` entry created; slug matches the kebab-case export filename.
 - [ ] `pnpm typecheck` and `pnpm export <PascalName>` both exit 0; `dist/widgets/<slug>.html` exists.
-- [ ] Headless browser check at 960 px and 360 px: no horizontal overflow, no scrollbar, height within budget.
-- [ ] Screenshots checked with vision (text legible, no overlaps/clipping, all English).
+- [ ] `~/.hermes/widget-lib/scripts/check-widget.py <absolute path>` exits 0 (desktop 960 px + mobile 390 px, no overflow, height in budget, no JS errors).
+- [ ] At most 1–2 final `vision_analyze` calls on the saved screenshots (text legible, no overlaps/clipping, all English).
 - [ ] Exported HTML copied to the Hermes widgets directory and attached to the reply with `::preview{file="<absolute path>.html"}` on its own line.
-- [ ] Skills/references updated if a template, prop, rule or example changed.
+- [ ] Skills/references updated if a template, prop, rule or example changed; improvements in a Hermes profile are ported back into `skills/` and committed.
 
 ## Definition of done for a derived chat widget
 
 - [ ] Built only from existing templates; no new template, demo, registry entry or doc change in this repo.
 - [ ] Temporary source stays outside this repository; `git status` in this repo is clean.
-- [ ] Standalone HTML verified at 960 px and 360 px (no overflow, no scrollbar, height within budget) and checked with vision.
+- [ ] Standalone HTML verified with `~/.hermes/widget-lib/scripts/check-widget.py <absolute path>` (exit 0), followed by at most 1–2 final `vision_analyze` calls on the saved screenshots.
 - [ ] Reply attaches the exported HTML with `::preview{file="<absolute path>.html"}` on its own line.
 
 ## Publishing notes

@@ -3,3 +3,4 @@ dist
 .export-tmp
 *.tsbuildinfo
 .DS_Store
+__pycache__/

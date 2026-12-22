@@ -89,5 +89,5 @@ If unsure, give the short text answer and offer the visual as a next step.
 ## Handoff
 
 1. State the route to yourself in one line: text vs widget, template, editable vs fixed, static vs animated.
-2. Choose the workflow: **derived chat widget by default** — do not edit `hermes-widgets`; compose from existing templates, build temporary source outside the repo and export a standalone HTML. Only use the library-edit workflow if Mirza explicitly asked for a reusable template/demo in `src/components` + showcase + registry.
+2. Choose the workflow: **derived chat widget by default** — do not edit `hermes-widgets`; compose from existing templates, build temporary source outside the repo and export a standalone HTML. Only use the library-edit workflow if the user explicitly asked for a reusable template/demo in `src/components` + showcase + registry.
 3. Load `hermes-widget-library` and follow the matching workflow for building, verifying, exporting and publishing. For derived widgets, keep the repo clean and attach the exported HTML with the preview directive.

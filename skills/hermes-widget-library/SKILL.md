@@ -22,8 +22,19 @@ Use `widget-router` first to decide whether a widget is needed and which templat
 ## Derived chat widgets vs library changes
 
 - **Default for a chat visual request: derived widget.** Do not add a new template, demo, registry entry or doc line to `hermes-widgets` for a one-off request. Compose from existing templates, keep source temporary outside the repo (e.g. `~/.hermes/cache/scratch/derived/<slug>/` with `Widget.vue` as entry), build a standalone HTML into `~/.hermes/widgets/<slug>.html`, and leave the repo clean.
-- On Hermes Agent machines, the reusable templates are snapshotted in `~/.hermes/widget-lib` (`src/components`, `src/lib`, `src/composables`, `src/assets` + `node_modules`; no showcase/widgets source). Build locally with `node ~/.hermes/widget-lib/scripts/build-derived.mjs <source-dir> <slug>` — no repo checkout and no `src` on Mirza's PC required. Only refresh that snapshot when library templates change intentionally.
-- **Library change only when explicitly requested:** add/change a reusable template or showcase demo in this repo, update registry/docs, run checks, commit. If unsure whether something is derived or reusable library work, keep it derived and temporary; Mirza will say when he wants it in the library.
+- On Hermes Agent machines, the reusable templates are snapshotted in `~/.hermes/widget-lib` (`src/components`, `src/lib`, `src/composables`, `src/assets` + `node_modules`; no showcase/widgets source). Build locally with `node ~/.hermes/widget-lib/scripts/build-derived.mjs <source-dir> <slug>` — no repo checkout on the build machine is required. Only refresh that snapshot when library templates change intentionally.
+- **Library change only when explicitly requested:** add/change a reusable template or showcase demo in this repo, update registry/docs, run checks, commit. If unsure whether something is derived or reusable library work, keep it derived and temporary; the user will say when it should live in the library.
+
+### Build a derived widget
+
+1. Route with `widget-router` and pick the closest existing template; do not add a template, demo, registry entry or doc line for a one-off visual.
+2. Put temporary source in `~/.hermes/cache/scratch/derived/<slug>/` with `Widget.vue` as entry (helper `.vue`/`.ts` beside it). Never put derived source under `~/.hermes/widgets/` — that directory is mirrored to other Hermes instances/profiles; only the built HTML belongs there.
+3. Use imports like `@/components/controls/SegmentedControl.vue`, `@/components/three/ThreeScene.vue`, `@/components/chemistry/MoleculeViewer.vue`, and relative imports for helpers in the same folder. `@` resolves to the local template snapshot, not the repo checkout.
+4. Build with `node ~/.hermes/widget-lib/scripts/build-derived.mjs <source-dir> <slug>`; it injects the base CSS, scans only the template snapshot + derived sources, bundles with Vite single-file and writes `~/.hermes/widgets/<slug>.html`.
+5. Verify the exported HTML with `~/.hermes/widget-lib/scripts/check-widget.py <absolute path>` (one PASS/FAIL command covering desktop + mobile, screenshots and report; then at most 1–2 final `vision_analyze` calls). Protocol and options: `references/verification.md`. Attach it with `::preview{file="<absolute path>.html"}`. The library repo must stay clean; no commit for derived widgets.
+6. If the local template snapshot is missing, recreate `~/.hermes/widget-lib` from the repo read-only (copy only `src/components`, `src/lib`, `src/composables`, `src/assets`, `package.json`, `pnpm-lock.yaml`, `node_modules`; no `src/widgets`/`src/showcase`) and copy `scripts/build-derived.mjs` and `scripts/check-widget.py` from this skill there. Refresh the snapshot only when library templates intentionally change.
+
+Details, snapshot layout and the atomistic-molecule recipe: `references/derived-widgets.md`.
 
 ## Quick commands
 
@@ -86,7 +97,7 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathD
 
 ## Add or change a library widget
 
-Only do this when Mirza explicitly asks for a reusable library template/demo. For a one-off chat visual use the derived-widget workflow above instead.
+Only do this when the user explicitly asks for a reusable library template/demo. For a one-off chat visual use the derived-widget workflow above instead.
 
 1. Route the request with `widget-router`; if it is not visual, skip the widget.
 2. Create `src/widgets/<PascalName>.vue` with root `<div class="hw-scope hw-widget">` and a demo header using `.hw-title` and `.hw-lead` (all shared classes live in `src/assets/index.css`). Use semantic Tailwind tokens (`text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, `bg-secondary`), shadcn-vue `Button` + Lucide icons, `Formula` for math, and the existing chart/diagram templates already in the repo. Avoid portaled shadcn components (Select, Tooltip, Popover) — they leave `.hw-scope` and lose the `--h-*` variables.
@@ -137,10 +148,15 @@ Detailed props and patterns are in `references/templates.md` and `references/exp
 ## Rules and pitfalls
 
 - **English only** in repo code and visible UI. Only chat replies stay in the user's language.
+- **Start from the existing library, not from scratch.** Load `widget-router` and this skill before building any visual and use the closest template or the derived-widget workflow. The templates and controls exist precisely so a chat visual is not rebuilt as bespoke canvas/HTML code; a hand-written widget is the exception, not the default.
+- **Verification budget.** `vision_analyze` costs roughly 35–80 s per screenshot; a chain of intermediate vision checks dominates build time. Run `~/.hermes/widget-lib/scripts/check-widget.py <absolute path>` first: it probes desktop + mobile, clicks safe controls, saves both screenshots and a PASS/FAIL report in ~12–20 s. Fix failures and rerun; reserve at most 1–2 vision calls for the final PASS.
+- **Verify on the Hermes host.** Browser checks, screenshots, scripts and any vision tooling stay on the Hermes agent host; do not move verification or a local VLM to the repo build machine. The build machine is only the repo build/export target when changing reusable templates.
 - **Tailwind v4 scanning** — `src/assets/index.css` needs `@source "../widgets"`, `@source "../showcase"` and `@source "../components"`. Dynamic classes need a literal class string somewhere in source. `pnpm dlx shadcn-vue add ...` can re-inject a Google Fonts `@import` and reset `index.css`; strip the font import and re-add `@source` lines after using it, then grep exports for `fonts.googleapis`.
 - **Stability: `pnpm typecheck`/export can crash once with exit 139 (SIGSEGV)** in `vue-tsc`; rerun once before debugging.
 - **Tailwind v4 translate/scale trap** — `-translate-x-1/2` sets the standalone `translate` property, not `transform`. For hover growth on a centered element use `scale: 1.15`, never `transform: translate(...) scale(...)`.
 - **Motion** — animate `opacity`/`transform` only, never height. Prefer keyed elements with CSS animations over `<Transition mode="out-in">` (agent-browser throttles frames and out-in can leave things stuck).
+- **StepStage caption overlay** — a step's `caption` is drawn as an overlay inside the stage, not only below it. When embedding custom SVG/HTML that needs the full stage, pass `label`-only steps and render the caption outside (details in `references/derived-widgets.md`).
+- **Dash-reveal artifacts** — an SVG path hidden by `stroke-dashoffset` equal to its length still shows a round-cap dot under `stroke-linecap: round`; set `opacity: 0` until the reveal starts.
 - **Timeline thumb** — never transition `left` on `.sv-thumb`; only `transition: scale 0.15s ease`. Position with plain `${totalProgress * 100}%`; the fill may transition width only outside `.is-dragging`.
 - **Limited orbit math** — rubber-band overflow uses magnitude on both sides (`value > hi ? value - hi : lo - value`) and pointer targets clamp to `initial ± limit * 1.9`. Keep it explainer-only; ThreePlayground/EmbedDemos must stay free orbit.
 - **Explainer height** — chat preview showed a scrollbar at 427 px total; `aspect="680 / 210"` brings it to ~373 px. Scale the Three.js root from camera aspect and visible width so scenes still fill mobile at 360 px. Keep `html, body { overflow: hidden; }` in `src/assets/index.css`: the preview iframe can otherwise pick up a stray scrollbar from subpixel rounding even when the widget content fits exactly.
@@ -150,10 +166,12 @@ Detailed props and patterns are in `references/templates.md` and `references/exp
 
 ## Verification
 
-- [ ] `pnpm typecheck` exits 0 and `pnpm export <Name>` writes `dist/widgets/<slug>.html`.
-- [ ] Browser check at 960 px and 360 px: no horizontal overflow, no scrollbar, height in budget.
-- [ ] Controls actually change state (click/slider/step seeking) and colors flip with injected frame variables.
-- [ ] `vision_analyze` on screenshots confirms text is legible, nothing overlaps or clips, and English copy is used.
+- [ ] `pnpm typecheck` exits 0 and `pnpm export <Name>` writes `dist/widgets/<slug>.html` (library widgets only).
+- [ ] `~/.hermes/widget-lib/scripts/check-widget.py <absolute path>` exits 0 (desktop 960 px + mobile 390 px, no horizontal overflow, height in budget, no JS errors, accessible buttons, screenshots saved; report at `~/.hermes/cache/widget-checks/<slug>/report.json`).
+- [ ] Any targeted follow-up check (slider value, dark tokens, game input) confirms behavior; never run another full vision pass after a small fix.
+- [ ] At most 1–2 final `vision_analyze` calls confirm the finished screenshot(s): legible, nothing overlaps or clips, correct copy. Do not call vision after every intermediate patch.
+- [ ] Verification runs on the Hermes agent host, not on the repo build machine.
 - [ ] Reply uses the preview directive with the absolute path to the exported HTML.
+- [ ] Derived widgets: no repo diff (`git status` clean), no new template/registry entry, built from the local template snapshot, temporary source outside `~/.hermes/widgets/`, only the exported HTML in the widgets directory.
 
-For templates and props see `references/templates.md`; for the WebGL explainer recipe see `references/explainers.md`.
+Verification protocol with concrete checks: `references/verification.md`. For derived chat widgets see `references/derived-widgets.md`; chemistry recipes `references/chemistry-viewers.md`; library internals `references/library-abstractions.md`. For templates and props see `references/templates.md`; for the WebGL explainer recipe see `references/explainers.md`.
