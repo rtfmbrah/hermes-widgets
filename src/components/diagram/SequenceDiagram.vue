@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed } from 'vue'
+import { useElementWidth } from '@/composables/useElementWidth'
 
 interface SequenceActor {
   id: string
@@ -28,31 +29,8 @@ const props = withDefaults(defineProps<{
   label: 'Sequence diagram',
 })
 
-const host = ref<HTMLDivElement | null>(null)
-const width = ref(600)
-let observer: ResizeObserver | null = null
+const { setHost, width } = useElementWidth({ initialWidth: 600, minWidth: 240 })
 let context: CanvasRenderingContext2D | null = null
-
-onMounted(() => {
-  measure()
-  const el = host.value
-  if (!el) return
-  observer = new ResizeObserver(measure)
-  observer.observe(el)
-  window.addEventListener('resize', measure)
-})
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  window.removeEventListener('resize', measure)
-})
-
-function measure() {
-  const el = host.value
-  if (!el) return
-  const w = el.clientWidth
-  if (w) width.value = Math.max(240, Math.round(w))
-}
 
 function textWidth(text: string, fontSize: number, weight: number): number {
   if (!context) context = document.createElement('canvas').getContext('2d')
@@ -201,7 +179,7 @@ function selfPath(row: LayoutRow): string {
 </script>
 
 <template>
-  <div ref="host" class="relative w-full select-none">
+  <div :ref="setHost" class="relative w-full select-none">
     <svg
       :width="width"
       :height="layout.height"

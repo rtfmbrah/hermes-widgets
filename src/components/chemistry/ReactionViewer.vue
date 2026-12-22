@@ -6,7 +6,8 @@ import SceneHint from '@/components/three/SceneHint.vue'
 import type { ThreeApi, ThreeFrameInfo } from '@/components/three/types'
 import { resolveCssColor } from '@/lib/color'
 import { getElement } from './elements'
-import type { Atom, ReactionElectronTransfer, ReactionSpec, ReactionStep } from './types'
+import { buildBond, disposeGroup, makeAtomMesh } from './scene'
+import type { ReactionElectronTransfer, ReactionSpec, ReactionStep } from './types'
 
 const props = withDefaults(defineProps<{
   reaction: ReactionSpec
@@ -70,22 +71,7 @@ function clearLabels() {
 function clearGroup() {
   if (group) {
     api.value?.scene.remove(group)
-    group.traverse((node) => {
-      const mesh = node as THREE.Mesh
-      if (mesh.geometry) mesh.geometry.dispose()
-      const material = mesh.material as THREE.Material | THREE.Material[] | undefined
-      if (Array.isArray(material)) {
-        material.forEach((item) => {
-          const simple = item as THREE.Material & { map?: THREE.Texture | null }
-          simple.map?.dispose()
-          item.dispose()
-        })
-      } else {
-        const simple = material as (THREE.Material & { map?: THREE.Texture | null }) | undefined
-        simple?.map?.dispose()
-        material?.dispose()
-      }
-    })
+    disposeGroup(group)
     group = null
   }
   labelGroup = null
@@ -135,46 +121,6 @@ function refreshLabels(step: ReactionStep) {
       species.position[2] + 0.2,
     )
     labelGroup.add(sprite)
-  }
-}
-
-function buildBond(
-  target: THREE.Group,
-  atomA: Atom,
-  atomB: Atom,
-  anchor: THREE.Vector3,
-  order: 1 | 2 | 3,
-) {
-  const pointA = new THREE.Vector3(...atomA.position).add(anchor)
-  const pointB = new THREE.Vector3(...atomB.position).add(anchor)
-  const delta = pointB.clone().sub(pointA)
-  const length = delta.length()
-  if (length < 1e-4) return
-  const direction = delta.clone().normalize()
-  const perpendicular = new THREE.Vector3().crossVectors(direction, new THREE.Vector3(0.55, 0.45, 1).normalize())
-  if (perpendicular.lengthSq() < 1e-4) perpendicular.crossVectors(direction, up)
-  perpendicular.normalize()
-  const bondNeutral = new THREE.Color('#5f6875')
-  const offsets = order === 1 ? [0] : order === 2 ? [-0.105, 0.105] : [-0.13, 0, 0.13]
-  const radius = order === 1 ? 0.07 : order === 2 ? 0.05 : 0.044
-  const colorA = new THREE.Color(atomA.color ?? getElement(atomA.element).color).lerp(bondNeutral, 0.45)
-  const colorB = new THREE.Color(atomB.color ?? getElement(atomB.element).color).lerp(bondNeutral, 0.45)
-
-  for (const offset of offsets) {
-    const shift = perpendicular.clone().multiplyScalar(offset)
-    const shiftedA = pointA.clone().add(shift)
-    const shiftedB = pointB.clone().add(shift)
-    const startMid = shiftedA.clone().addScaledVector(direction, length / 4)
-    const endMid = shiftedB.clone().addScaledVector(direction, -length / 4)
-    for (const [position, color] of [[startMid, colorA], [endMid, colorB]] as const) {
-      const mesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(radius, radius, length / 2, 12, 1, false),
-        new THREE.MeshStandardMaterial({ color, roughness: 0.46, metalness: 0.08 }),
-      )
-      mesh.position.copy(position)
-      mesh.quaternion.setFromUnitVectors(up, direction)
-      target.add(mesh)
-    }
   }
 }
 
@@ -334,22 +280,19 @@ function build(resetDirection: boolean) {
     for (const atom of species.molecule.atoms) {
       const info = getElement(atom.element)
       const radius = atom.radius ?? info.ballRadius
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(radius, 32, 22),
-        new THREE.MeshStandardMaterial({
-          color: atom.color ?? info.color,
-          roughness: 0.34,
-          metalness: 0.06,
-        }),
-      )
-      mesh.position.copy(new THREE.Vector3(...atom.position).add(anchor))
+      const mesh = makeAtomMesh(atom, {
+        radius,
+        position: new THREE.Vector3(...atom.position).add(anchor),
+        widthSegments: 32,
+        heightSegments: 22,
+      })
       nextGroup.add(mesh)
     }
     for (const bond of species.molecule.bonds) {
       const atomA = atomsById.get(bond.a)
       const atomB = atomsById.get(bond.b)
       if (!atomA || !atomB) continue
-      buildBond(nextGroup, atomA, atomB, anchor, bond.order ?? 1)
+      buildBond(nextGroup, atomA, atomB, { order: bond.order ?? 1, anchor })
     }
   }
 

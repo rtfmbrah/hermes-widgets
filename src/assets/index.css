@@ -70,6 +70,14 @@
   line-height: 1.35;
 }
 
+.hw-scope [data-slot="switch-thumb"] {
+  background: var(--h-fg);
+}
+
+.hw-scope [data-slot="switch"][data-state="checked"] [data-slot="switch-thumb"] {
+  background: var(--h-on-acc);
+}
+
 @media (prefers-color-scheme: dark) {
   .hw-scope {
     --h-fg: var(--foreground, #e8e9ec);

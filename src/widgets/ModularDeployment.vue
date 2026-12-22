@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import SegmentedControl from '@/components/controls/SegmentedControl.vue'
 
 type Mode = 'mono' | 'micro'
 
-const mode = ref<Mode>('mono')
+const modeOptions: { value: Mode; label: string }[] = [
+  { value: 'mono', label: 'Modular monolith' },
+  { value: 'micro', label: 'Microservices' },
+]
 
-function setMode(value: unknown) {
-  if (value === 'mono' || value === 'micro')
-    mode.value = value
-}
+const mode = ref<Mode>('mono')
 
 const states = {
   mono: {
@@ -46,21 +46,11 @@ const modules = [
     </p>
 
     <div class="mt-2.5">
-      <ToggleGroup
-        type="single"
-        :model-value="mode"
-        variant="outline"
-        size="sm"
+      <SegmentedControl
+        v-model="mode"
+        :options="modeOptions"
         aria-label="Deployment mode"
-        @update:model-value="setMode"
-      >
-        <ToggleGroupItem value="mono">
-          Modular monolith
-        </ToggleGroupItem>
-        <ToggleGroupItem value="micro">
-          Microservices
-        </ToggleGroupItem>
-      </ToggleGroup>
+      />
     </div>
 
     <div

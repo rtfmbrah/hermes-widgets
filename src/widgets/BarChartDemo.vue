@@ -1,10 +1,19 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import BarChart from '@/components/chart/BarChart.vue'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import SegmentedControl from '@/components/controls/SegmentedControl.vue'
 import { formatNumber } from '@/lib/format'
 
+const layoutOptions: { value: 'grouped' | 'stacked'; label: string }[] = [
+  { value: 'grouped', label: 'Grouped' },
+  { value: 'stacked', label: 'Stacked' },
+]
+
 const stacked = ref(false)
+const layout = computed<'grouped' | 'stacked'>({
+  get: () => (stacked.value ? 'stacked' : 'grouped'),
+  set: (value) => { stacked.value = value === 'stacked' },
+})
 
 const categories = ['Q1', 'Q2', 'Q3', 'Q4']
 const series = [
@@ -12,10 +21,6 @@ const series = [
   { name: 'Retail', values: [30, 28, 32, 36] },
   { name: 'Partner', values: [12, 16, 18, 22] },
 ]
-
-function setMode(value: unknown) {
-  if (value === 'grouped' || value === 'stacked') stacked.value = value === 'stacked'
-}
 
 function formatY(value: number): string {
   return formatNumber(value, 0)
@@ -37,22 +42,12 @@ function formatValue(value: number): string {
           By sales channel, in k€ — grouped or stacked
         </p>
       </div>
-      <ToggleGroup
-        type="single"
-        :model-value="stacked ? 'stacked' : 'grouped'"
-        variant="outline"
-        size="sm"
+      <SegmentedControl
+        v-model="layout"
+        :options="layoutOptions"
         aria-label="Bar layout"
         class="shrink-0"
-        @update:model-value="setMode"
-      >
-        <ToggleGroupItem value="grouped">
-          Grouped
-        </ToggleGroupItem>
-        <ToggleGroupItem value="stacked">
-          Stacked
-        </ToggleGroupItem>
-      </ToggleGroup>
+      />
     </div>
 
     <div class="mt-3">

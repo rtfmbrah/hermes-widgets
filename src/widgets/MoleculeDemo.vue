@@ -1,10 +1,21 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Switch } from '@/components/ui/switch'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import SegmentedControl from '@/components/controls/SegmentedControl.vue'
+import SwitchField from '@/components/controls/SwitchField.vue'
 import MoleculeViewer from '@/components/chemistry/MoleculeViewer.vue'
 import { MOLECULES, type MoleculeName } from '@/components/chemistry/molecules'
 import type { MoleculeMode } from '@/components/chemistry/types'
+
+const moleculeOptions: { value: MoleculeName; label: string }[] = [
+  { value: 'water', label: 'Water' },
+  { value: 'ethanol', label: 'Ethanol' },
+  { value: 'caffeine', label: 'Caffeine' },
+]
+
+const modeOptions: { value: MoleculeMode; label: string }[] = [
+  { value: 'ball-stick', label: 'Ball & stick' },
+  { value: 'space-filling', label: 'Space filling' },
+]
 
 const moleculeName = ref<MoleculeName>('caffeine')
 const mode = ref<MoleculeMode>('ball-stick')
@@ -13,24 +24,9 @@ const vdw = ref(false)
 
 const current = computed(() => MOLECULES[moleculeName.value])
 
-function setMolecule(value: unknown) {
-  if (value === 'water' || value === 'ethanol' || value === 'caffeine')
-    moleculeName.value = value
-}
-
-function setMode(value: unknown) {
-  if (value === 'ball-stick' || value === 'space-filling') {
-    mode.value = value
-    if (value === 'space-filling') vdw.value = false
-  }
-}
-
-function setAutoRotate(value: boolean) {
-  autoRotate.value = value
-}
-
-function setVdw(value: boolean) {
-  vdw.value = value
+function setMode(value: MoleculeMode) {
+  mode.value = value
+  if (value === 'space-filling') vdw.value = false
 }
 </script>
 
@@ -62,67 +58,33 @@ function setVdw(value: boolean) {
     </div>
 
     <div class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
-      <ToggleGroup
-        type="single"
-        :model-value="moleculeName"
-        variant="outline"
-        size="sm"
+      <SegmentedControl
+        v-model="moleculeName"
+        :options="moleculeOptions"
         aria-label="Molecule"
-        @update:model-value="setMolecule"
-      >
-        <ToggleGroupItem value="water">
-          Water
-        </ToggleGroupItem>
-        <ToggleGroupItem value="ethanol">
-          Ethanol
-        </ToggleGroupItem>
-        <ToggleGroupItem value="caffeine">
-          Caffeine
-        </ToggleGroupItem>
-      </ToggleGroup>
+      />
 
-      <ToggleGroup
-        type="single"
+      <SegmentedControl
         :model-value="mode"
-        variant="outline"
-        size="sm"
+        :options="modeOptions"
         aria-label="Representation"
         @update:model-value="setMode"
-      >
-        <ToggleGroupItem value="ball-stick">
-          Ball &amp; stick
-        </ToggleGroupItem>
-        <ToggleGroupItem value="space-filling">
-          Space filling
-        </ToggleGroupItem>
-      </ToggleGroup>
+      />
 
       <div class="ml-auto flex items-center gap-4">
-        <label
-          class="flex items-center gap-2 text-[11px] text-muted-foreground"
-          :class="mode === 'space-filling' ? 'cursor-default opacity-50' : 'cursor-pointer'"
+        <SwitchField
+          v-model="vdw"
+          label="vdW"
+          :disabled="mode === 'space-filling'"
           :title="mode === 'space-filling' ? 'Space filling already uses vdW radii' : 'Van der Waals radii'"
-        >
-          <Switch
-            :model-value="vdw"
-            :disabled="mode === 'space-filling'"
-            size="sm"
-            aria-label="Show van der Waals radii"
-            @update:model-value="setVdw"
-          />
-          vdW
-        </label>
-        <label class="flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
-          <Switch :model-value="autoRotate" size="sm" aria-label="Spin" @update:model-value="setAutoRotate" />
-          Spin
-        </label>
+          aria-label="Show van der Waals radii"
+        />
+        <SwitchField
+          v-model="autoRotate"
+          label="Spin"
+          aria-label="Spin"
+        />
       </div>
     </div>
   </div>
 </template>
-
-<style scoped>
-:deep([data-slot="switch-thumb"]) {
-  background: var(--h-panel);
-}
-</style>

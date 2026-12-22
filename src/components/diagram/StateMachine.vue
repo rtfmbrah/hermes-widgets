@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed } from 'vue'
+import { useElementWidth } from '@/composables/useElementWidth'
 import { transitionKey } from './statemachine'
 import type { MachineState, MachineTransition, StateVisualState, TransitionState } from './statemachine'
 
@@ -20,33 +21,16 @@ const props = withDefaults(defineProps<{
   label: 'State machine',
 })
 
-const host = ref<HTMLDivElement | null>(null)
-const width = ref(360)
-const heightPx = ref(typeof props.height === 'number' ? props.height : 240)
-let observer: ResizeObserver | null = null
-
-onMounted(() => {
-  measure()
-  const el = host.value
-  if (!el) return
-  observer = new ResizeObserver(measure)
-  observer.observe(el)
-  window.addEventListener('resize', measure)
+const {
+  setHost,
+  width,
+  height: heightPx,
+} = useElementWidth({
+  initialWidth: 360,
+  minWidth: 220,
+  initialHeight: typeof props.height === 'number' ? props.height : 240,
+  minHeight: 160,
 })
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  window.removeEventListener('resize', measure)
-})
-
-function measure() {
-  const el = host.value
-  if (!el) return
-  const w = el.clientWidth
-  const h = el.clientHeight
-  if (w) width.value = Math.max(220, Math.round(w))
-  if (h) heightPx.value = Math.max(160, Math.round(h))
-}
 
 const compact = computed(() => width.value < 480)
 const stateHeight = computed(() => compact.value ? 30 : 34)
@@ -247,7 +231,7 @@ const uid = `sm-${Math.random().toString(36).slice(2, 9)}`
 
 <template>
   <div
-    ref="host"
+    :ref="setHost"
     class="relative w-full"
     :style="{ height: typeof height === 'number' ? `${height}px` : height }"
   >

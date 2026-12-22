@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Slider } from '@/components/ui/slider'
-import { Switch } from '@/components/ui/switch'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import SliderField from '@/components/controls/SliderField.vue'
+import SwitchField from '@/components/controls/SwitchField.vue'
+import SegmentedControl from '@/components/controls/SegmentedControl.vue'
 import Formula from '@/components/math/Formula.vue'
 import SurfacePlot from '@/components/math/SurfacePlot.vue'
 
 type Surface = 'ripple' | 'saddle' | 'peak'
+
+const surfaceOptions: { value: Surface; label: string }[] = [
+  { value: 'ripple', label: 'Ripple' },
+  { value: 'saddle', label: 'Saddle' },
+  { value: 'peak', label: 'Peak' },
+]
 
 const presets: Record<Surface, { tex: string; f: (x: number, y: number) => number }> = {
   ripple: {
@@ -28,18 +34,6 @@ const heightScale = ref(1)
 const wireframe = ref(true)
 
 const current = computed(() => presets[surface.value])
-
-function setSurface(value: unknown) {
-  if (value === 'ripple' || value === 'saddle' || value === 'peak') surface.value = value
-}
-
-function setHeightScale(values: number[] | undefined) {
-  heightScale.value = values?.[0] ?? heightScale.value
-}
-
-function setWireframe(value: boolean) {
-  wireframe.value = value
-}
 </script>
 
 <template>
@@ -66,49 +60,26 @@ function setWireframe(value: boolean) {
     </div>
 
     <div class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
-      <ToggleGroup
-        type="single"
-        :model-value="surface"
-        variant="outline"
-        size="sm"
+      <SegmentedControl
+        v-model="surface"
+        :options="surfaceOptions"
         aria-label="Surface"
-        @update:model-value="setSurface"
-      >
-        <ToggleGroupItem value="ripple">
-          Ripple
-        </ToggleGroupItem>
-        <ToggleGroupItem value="saddle">
-          Saddle
-        </ToggleGroupItem>
-        <ToggleGroupItem value="peak">
-          Peak
-        </ToggleGroupItem>
-      </ToggleGroup>
+      />
 
-      <div class="flex min-w-[150px] flex-1 items-center gap-2">
-        <span class="text-[11px] text-muted-foreground">Height</span>
-        <Slider
-          class="flex-1"
-          :model-value="[heightScale]"
-          :min="0.4"
-          :max="2"
-          :step="0.05"
-          aria-label="Height scale"
-          @update:model-value="setHeightScale"
-        />
-        <span class="w-9 text-right font-mono text-[11px] tabular-nums">{{ heightScale.toFixed(2) }}×</span>
-      </div>
+      <SliderField
+        v-model="heightScale"
+        layout="inline"
+        label="Height"
+        :min="0.4"
+        :max="2"
+        :step="0.05"
+        aria-label="Height scale"
+        :format="(v) => `${v.toFixed(2)}×`"
+        class="min-w-[150px] flex-1 gap-2"
+        value-class="w-9 text-right font-mono text-[11px] tabular-nums"
+      />
 
-      <label class="flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
-        <Switch :model-value="wireframe" size="sm" @update:model-value="setWireframe" />
-        Wireframe
-      </label>
+      <SwitchField v-model="wireframe" label="Wireframe" />
     </div>
   </div>
 </template>
-
-<style scoped>
-:deep([data-slot="switch-thumb"]) {
-  background: var(--h-panel);
-}
-</style>

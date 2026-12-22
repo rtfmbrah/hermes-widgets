@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { formatNumber } from '@/lib/format'
+import { useElementWidth } from '@/composables/useElementWidth'
+import { buildTicks, niceStep } from '@/lib/chart/scale'
+import { clampTooltipLeft, tooltipBoxHeight } from '@/lib/chart/tooltip'
+import SvgChartTooltip from './SvgChartTooltip.vue'
 
 interface PlotSeries {
   name?: string
@@ -36,55 +40,14 @@ const props = withDefaults(defineProps<{
   areaBase: 0,
 })
 
-const host = ref<HTMLDivElement | null>(null)
+const { setHost, width } = useElementWidth({ initialWidth: 600, minWidth: 200 })
 const svg = ref<SVGSVGElement | null>(null)
-const width = ref(600)
-let observer: ResizeObserver | null = null
-
-onMounted(() => {
-  measure()
-  const el = host.value
-  if (!el) return
-  observer = new ResizeObserver(measure)
-  observer.observe(el)
-  window.addEventListener('resize', measure)
-})
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  window.removeEventListener('resize', measure)
-})
-
-function measure() {
-  const el = host.value
-  if (!el) return
-  const w = el.clientWidth
-  if (w) width.value = Math.max(200, Math.round(w))
-}
 
 const clipId = `lp-clip-${Math.random().toString(36).slice(2, 9)}`
 const pad = { l: 46, r: 12, t: 10, b: 24 }
 
 const innerW = computed(() => Math.max(10, width.value - pad.l - pad.r))
 const innerH = computed(() => Math.max(10, props.height - pad.t - pad.b))
-
-function niceStep(span: number, target: number): number {
-  if (!Number.isFinite(span) || span <= 0) return 1
-  const raw = span / Math.max(1, target)
-  const magnitude = 10 ** Math.floor(Math.log10(raw))
-  const normalized = raw / magnitude
-  const step = normalized < 1.5 ? 1 : normalized < 3 ? 2 : normalized < 7 ? 5 : 10
-  return step * magnitude
-}
-
-function buildTicks(min: number, max: number, target: number): number[] {
-  const step = niceStep(max - min, target)
-  const start = Math.ceil(min / step - 1e-9) * step
-  const out: number[] = []
-  for (let v = start; v <= max + step * 1e-6; v += step)
-    out.push(Math.abs(v) < step * 1e-6 ? 0 : Number(v.toFixed(10)))
-  return out
-}
 
 const xDomain = computed<[number, number]>(() => {
   if (props.xDomain) return props.xDomain
@@ -249,13 +212,28 @@ function onPointerMove(event: PointerEvent) {
     dots.push({ color: s.color, name: s.name, value: y, py: sy(y) })
   }
   if (!dots.length) { hoverState.value = null; return }
-  const left = Math.min(Math.max(sx(dots[0] ? x : x) + 10, 8), Math.max(8, width.value - 132))
+  const left = clampTooltipLeft(sx(x) + 10, 124, width.value, 8)
   hoverState.value = { x, px: sx(x), dots, left }
 }
+
+const tooltip = computed(() => {
+  const state = hoverState.value
+  if (!state) return null
+  return {
+    left: state.left,
+    width: 124,
+    height: tooltipBoxHeight(state.dots.length, 14),
+    title: `x = ${fmtHoverX.value(state.x)}`,
+    lines: state.dots.map(dot => ({
+      color: dot.color,
+      text: `${dot.name ? `${dot.name.slice(0, 12)} ` : ''}${fmtHoverY.value(dot.value)}`,
+    })),
+  }
+})
 </script>
 
 <template>
-  <div ref="host" class="relative w-full select-none">
+  <div :ref="setHost" class="relative w-full select-none">
     <svg
       ref="svg"
       :width="width"
@@ -357,24 +335,16 @@ function onPointerMove(event: PointerEvent) {
         </template>
       </g>
 
-      <g v-if="hoverState" :transform="`translate(${hoverState.left} ${pad.t + 2})`">
-        <rect
-          :width="124"
-          :height="14 + hoverState.dots.length * 13"
-          rx="6"
-          fill="var(--h-panel)"
-          stroke="var(--h-bd)"
-        />
-        <text x="8" y="12" fill="var(--h-fg)" font-size="10" font-weight="600">
-          x = {{ fmtHoverX(hoverState.x) }}
-        </text>
-        <g v-for="(d, i) in hoverState.dots" :key="`row-${i}`">
-          <circle :cx="12" :cy="21 + i * 13" r="3" :fill="d.color" />
-          <text x="19" :y="24 + i * 13" fill="var(--h-mut)" font-size="10">
-            {{ d.name ? `${d.name.slice(0, 12)} ` : '' }}{{ fmtHoverY(d.value) }}
-          </text>
-        </g>
-      </g>
+      <SvgChartTooltip
+        v-if="tooltip"
+        :x="tooltip.left"
+        :y="pad.t + 2"
+        :width="tooltip.width"
+        :height="tooltip.height"
+        :title="tooltip.title"
+        variant="dot"
+        :lines="tooltip.lines"
+      />
     </svg>
 
     <div v-if="showLegend && legendSeries.length" class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">

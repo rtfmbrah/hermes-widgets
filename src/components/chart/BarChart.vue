@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { formatNumber } from '@/lib/format'
+import { useElementWidth } from '@/composables/useElementWidth'
+import { buildTicks, niceStep } from '@/lib/chart/scale'
+import { clampTooltipLeft, tooltipBoxHeight } from '@/lib/chart/tooltip'
+import SvgChartTooltip from './SvgChartTooltip.vue'
 
 interface BarSeries {
   name?: string
@@ -33,50 +37,9 @@ const props = withDefaults(defineProps<{
 
 const palette = ['var(--h-acc)', '#2fa36b', '#e0a43e', '#4a9bd8', '#d65f7c']
 
-const host = ref<HTMLDivElement | null>(null)
+const { setHost, width } = useElementWidth({ initialWidth: 600, minWidth: 200 })
 const svg = ref<SVGSVGElement | null>(null)
-const width = ref(600)
-let observer: ResizeObserver | null = null
 let context: CanvasRenderingContext2D | null = null
-
-onMounted(() => {
-  measure()
-  const el = host.value
-  if (!el) return
-  observer = new ResizeObserver(measure)
-  observer.observe(el)
-  window.addEventListener('resize', measure)
-})
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  window.removeEventListener('resize', measure)
-})
-
-function measure() {
-  const el = host.value
-  if (!el) return
-  const w = el.clientWidth
-  if (w) width.value = Math.max(200, Math.round(w))
-}
-
-function niceStep(span: number, target: number): number {
-  if (!Number.isFinite(span) || span <= 0) return 1
-  const raw = span / Math.max(1, target)
-  const magnitude = 10 ** Math.floor(Math.log10(raw))
-  const normalized = raw / magnitude
-  const step = normalized < 1.5 ? 1 : normalized < 3 ? 2 : normalized < 7 ? 5 : 10
-  return step * magnitude
-}
-
-function buildTicks(min: number, max: number, target: number): number[] {
-  const step = niceStep(max - min, target)
-  const start = Math.ceil(min / step - 1e-9) * step
-  const out: number[] = []
-  for (let v = start; v <= max + step * 1e-6; v += step)
-    out.push(Math.abs(v) < step * 1e-6 ? 0 : Number(v.toFixed(10)))
-  return out
-}
 
 function textWidth(text: string, fontSize: number): number {
   if (!context) context = document.createElement('canvas').getContext('2d')
@@ -365,10 +328,17 @@ const tooltip = computed(() => {
   const tipWidth = compact.value ? 126 : 144
   const rightStart = group.center + 24
   const leftStart = group.center - 24 - tipWidth
-  const maxLeft = Math.max(8, width.value - tipWidth - 8)
   const preferred = rightStart + tipWidth + 8 <= width.value ? rightStart : leftStart
-  const left = Math.min(Math.max(preferred, 8), maxLeft)
-  return { left, rows, width: tipWidth, height: 20 + rows.length * 13 }
+  const left = clampTooltipLeft(preferred, tipWidth, width.value, 8)
+  return {
+    left,
+    width: tipWidth,
+    height: tooltipBoxHeight(rows.length, 20),
+    lines: rows.map(row => ({
+      color: row.color === 'transparent' ? undefined : row.color,
+      text: `${row.name.slice(0, 10)} ${fmtValue.value(row.value)}`,
+    })),
+  }
 })
 
 const valueLabels = computed(() => {
@@ -396,7 +366,7 @@ const valueLabels = computed(() => {
 </script>
 
 <template>
-  <div ref="host" class="relative w-full select-none">
+  <div :ref="setHost" class="relative w-full select-none">
     <svg
       ref="svg"
       :width="width"
@@ -483,24 +453,16 @@ const valueLabels = computed(() => {
           </text>
         </template>
 
-        <g v-if="tooltip" :transform="`translate(${tooltip.left} ${padT + 2})`">
-          <rect
-            :width="tooltip.width"
-            :height="tooltip.height"
-            rx="6"
-            fill="var(--h-panel)"
-            stroke="var(--h-bd)"
-          />
-          <text x="8" y="13" fill="var(--h-fg)" font-size="10" font-weight="600">
-            {{ categories[hoverIndex ?? 0] }}
-          </text>
-          <g v-for="(row, ri) in tooltip.rows" :key="`tip-${ri}`">
-            <rect v-if="row.color !== 'transparent'" x="8" :y="22 + ri * 13" width="7" height="7" rx="1.5" :fill="row.color" />
-            <text x="20" :y="29 + ri * 13" fill="var(--h-mut)" font-size="10">
-              {{ row.name.slice(0, 10) }} {{ fmtValue(row.value) }}
-            </text>
-          </g>
-        </g>
+        <SvgChartTooltip
+          v-if="tooltip"
+          :x="tooltip.left"
+          :y="padT + 2"
+          :width="tooltip.width"
+          :height="tooltip.height"
+          :title="categories[hoverIndex ?? 0]"
+          variant="square"
+          :lines="tooltip.lines"
+        />
       </g>
 
       <text

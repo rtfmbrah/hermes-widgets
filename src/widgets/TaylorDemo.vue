@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Slider } from '@/components/ui/slider'
+import SliderField from '@/components/controls/SliderField.vue'
 import Formula from '@/components/math/Formula.vue'
 import TaylorApprox from '@/components/math/TaylorApprox.vue'
 
@@ -24,9 +24,13 @@ const approxName = computed(() => `P${subscript(degree.value)}(x)`)
 
 const sin = (x: number) => Math.sin(x)
 
-function setCount(values: number[] | undefined) {
-  const next = Math.round(values?.[0] ?? count.value)
+function setCount(value: number) {
+  const next = Math.round(value)
   count.value = Math.min(terms.length, Math.max(1, next))
+}
+
+function formatTerms(value: number) {
+  return `${value} ${value === 1 ? 'term' : 'terms'}`
 }
 </script>
 
@@ -61,20 +65,19 @@ function setCount(values: number[] | undefined) {
       />
     </div>
 
-    <div class="mt-1.5 flex items-center gap-3">
-      <span class="shrink-0 text-[11px] text-muted-foreground">Terms</span>
-      <Slider
-        class="flex-1"
-        :model-value="[count]"
-        :min="1"
-        :max="terms.length"
-        :step="1"
-        aria-label="Number of Taylor terms"
-        @update:model-value="setCount"
-      />
-      <span class="w-16 shrink-0 text-right font-mono text-[11px] tabular-nums">
-        {{ count }} {{ count === 1 ? 'term' : 'terms' }}
-      </span>
-    </div>
+    <SliderField
+      layout="inline"
+      label="Terms"
+      :model-value="count"
+      :min="1"
+      :max="terms.length"
+      :step="1"
+      aria-label="Number of Taylor terms"
+      :format="formatTerms"
+      label-class="shrink-0 text-[11px] text-muted-foreground"
+      value-class="w-16 shrink-0 text-right font-mono text-[11px] tabular-nums"
+      class="mt-1.5 gap-3"
+      @update:model-value="setCount"
+    />
   </div>
 </template>

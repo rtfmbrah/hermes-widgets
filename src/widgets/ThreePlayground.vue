@@ -4,12 +4,18 @@ import * as THREE from 'three'
 import ThreeScene from '@/components/three/ThreeScene.vue'
 import SceneHint from '@/components/three/SceneHint.vue'
 import type { ThreeApi } from '@/components/three/types'
-import { Slider } from '@/components/ui/slider'
-import { Switch } from '@/components/ui/switch'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import SliderField from '@/components/controls/SliderField.vue'
+import SwitchField from '@/components/controls/SwitchField.vue'
+import SegmentedControl from '@/components/controls/SegmentedControl.vue'
 import { resolveCssColor } from '@/lib/color'
 
 type Shape = 'knot' | 'box' | 'sphere'
+
+const shapeOptions: { value: Shape; label: string }[] = [
+  { value: 'knot', label: 'Torus knot' },
+  { value: 'box', label: 'Cube' },
+  { value: 'sphere', label: 'Sphere' },
+]
 
 const props = withDefaults(defineProps<{
   showControls?: boolean
@@ -71,18 +77,6 @@ function onReady(ready: ThreeApi) {
   })
 }
 
-function setShape(value: unknown) {
-  if (value === 'knot' || value === 'box' || value === 'sphere') shape.value = value
-}
-
-function setSpeed(values: number[] | undefined) {
-  speed.value = values?.[0] ?? speed.value
-}
-
-function setWireframe(value: boolean) {
-  wireframe.value = value
-}
-
 watch([shape, wireframe], build)
 
 onBeforeUnmount(() => {
@@ -114,49 +108,26 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="showControls" class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
-      <ToggleGroup
-        type="single"
-        :model-value="shape"
-        variant="outline"
-        size="sm"
+      <SegmentedControl
+        v-model="shape"
+        :options="shapeOptions"
         aria-label="Shape"
-        @update:model-value="setShape"
-      >
-        <ToggleGroupItem value="knot">
-          Torus knot
-        </ToggleGroupItem>
-        <ToggleGroupItem value="box">
-          Cube
-        </ToggleGroupItem>
-        <ToggleGroupItem value="sphere">
-          Sphere
-        </ToggleGroupItem>
-      </ToggleGroup>
+      />
 
-      <div class="flex min-w-[150px] flex-1 items-center gap-2">
-        <span class="text-[11px] text-muted-foreground">Speed</span>
-        <Slider
-          class="flex-1"
-          :model-value="[speed]"
-          :min="0"
-          :max="3"
-          :step="0.1"
-          aria-label="Speed"
-          @update:model-value="setSpeed"
-        />
-        <span class="w-6 text-right font-mono text-[11px] tabular-nums">{{ speed.toFixed(1) }}</span>
-      </div>
+      <SliderField
+        v-model="speed"
+        layout="inline"
+        label="Speed"
+        :min="0"
+        :max="3"
+        :step="0.1"
+        aria-label="Speed"
+        :format="(v) => v.toFixed(1)"
+        class="min-w-[150px] flex-1 gap-2"
+        value-class="w-6 text-right font-mono text-[11px] tabular-nums"
+      />
 
-      <label class="flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
-        <Switch :model-value="wireframe" size="sm" @update:model-value="setWireframe" />
-        Wireframe
-      </label>
+      <SwitchField v-model="wireframe" label="Wireframe" />
     </div>
   </div>
 </template>
-
-<style scoped>
-:deep([data-slot="switch-thumb"]) {
-  background: var(--h-panel);
-}
-</style>

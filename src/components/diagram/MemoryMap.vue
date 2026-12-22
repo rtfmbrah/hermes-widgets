@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed } from 'vue'
+import { useElementWidth } from '@/composables/useElementWidth'
 import type { MemorySegment } from './memory'
 
 const props = withDefaults(defineProps<{
@@ -11,33 +12,16 @@ const props = withDefaults(defineProps<{
   label: 'Memory layout',
 })
 
-const host = ref<HTMLDivElement | null>(null)
-const width = ref(420)
-const heightPx = ref(typeof props.height === 'number' ? props.height : 240)
-let observer: ResizeObserver | null = null
-
-onMounted(() => {
-  measure()
-  const el = host.value
-  if (!el) return
-  observer = new ResizeObserver(measure)
-  observer.observe(el)
-  window.addEventListener('resize', measure)
+const {
+  setHost,
+  width,
+  height: heightPx,
+} = useElementWidth({
+  initialWidth: 420,
+  minWidth: 220,
+  initialHeight: typeof props.height === 'number' ? props.height : 240,
+  minHeight: 150,
 })
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  window.removeEventListener('resize', measure)
-})
-
-function measure() {
-  const el = host.value
-  if (!el) return
-  const w = el.clientWidth
-  const h = el.clientHeight
-  if (w) width.value = Math.max(220, Math.round(w))
-  if (h) heightPx.value = Math.max(150, Math.round(h))
-}
 
 const compact = computed(() => width.value < 480)
 const padTop = computed(() => compact.value ? 5 : 7)
@@ -133,7 +117,7 @@ function arrowLine(item: { arrowX: number, y: number, h: number, growth?: string
 
 <template>
   <div
-    ref="host"
+    :ref="setHost"
     class="w-full"
     :style="{ height: typeof height === 'number' ? `${height}px` : height }"
   >

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import LinePlot from '@/components/chart/LinePlot.vue'
-import { Slider } from '@/components/ui/slider'
+import SliderField from '@/components/controls/SliderField.vue'
 import { formatCompact, formatEuro, formatNumber } from '@/lib/format'
 
 const start = ref(5000)
@@ -32,23 +32,19 @@ const chartSeries = computed(() => [
 
 interface Field {
   label: string
-  display: string
+  format: (value: number) => string
   min: number
   max: number
   step: number
   value: number
-  set: (v: number | undefined) => void
-}
-
-function setSlider(f: Field, values: number[] | undefined) {
-  f.set(values?.[0])
+  set: (value: number) => void
 }
 
 const fields = computed<Field[]>(() => [
-  { label: 'Starting capital', display: formatEuro(start.value, 0), min: 0, max: 50000, step: 500, value: start.value, set: (v) => { if (v !== undefined) start.value = v } },
-  { label: 'Monthly contribution', display: formatEuro(monthly.value, 0), min: 0, max: 1000, step: 25, value: monthly.value, set: (v) => { if (v !== undefined) monthly.value = v } },
-  { label: 'Annual rate', display: `${formatNumber(rate.value, 1)} %`, min: 0, max: 12, step: 0.1, value: rate.value, set: (v) => { if (v !== undefined) rate.value = v } },
-  { label: 'Term', display: `${years.value} years`, min: 1, max: 40, step: 1, value: years.value, set: (v) => { if (v !== undefined) years.value = v } },
+  { label: 'Starting capital', format: (v) => formatEuro(v, 0), min: 0, max: 50000, step: 500, value: start.value, set: (v) => { start.value = v } },
+  { label: 'Monthly contribution', format: (v) => formatEuro(v, 0), min: 0, max: 1000, step: 25, value: monthly.value, set: (v) => { monthly.value = v } },
+  { label: 'Annual rate', format: (v) => `${formatNumber(v, 1)} %`, min: 0, max: 12, step: 0.1, value: rate.value, set: (v) => { rate.value = v } },
+  { label: 'Term', format: (v) => `${v} years`, min: 1, max: 40, step: 1, value: years.value, set: (v) => { years.value = v } },
 ])
 
 const formatAxisX = (v: number) => `${formatNumber(v, 1)} yr`
@@ -109,20 +105,17 @@ const formatHoverX = (v: number) => `${formatNumber(v, 1)} yr`
     </div>
 
     <div class="mt-2.5 grid grid-cols-1 gap-x-5 gap-y-2 @min-[520px]:grid-cols-2">
-      <div v-for="f in fields" :key="f.label">
-        <div class="flex items-baseline justify-between gap-2 text-[11px]">
-          <span class="text-muted-foreground">{{ f.label }}</span>
-          <span class="font-mono text-[11.5px] font-medium tabular-nums">{{ f.display }}</span>
-        </div>
-        <Slider
-          class="mt-1.5"
-          :model-value="[f.value]"
-          :min="f.min"
-          :max="f.max"
-          :step="f.step"
-          @update:model-value="(v) => setSlider(f, v)"
-        />
-      </div>
+      <SliderField
+        v-for="f in fields"
+        :key="f.label"
+        :label="f.label"
+        :model-value="f.value"
+        :min="f.min"
+        :max="f.max"
+        :step="f.step"
+        :format="f.format"
+        @update:model-value="f.set"
+      />
     </div>
   </div>
 </template>

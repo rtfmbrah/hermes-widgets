@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import * as THREE from 'three'
-import StepStage from '@/components/scrolly/StepStage.vue'
-import ThreeScene from '@/components/three/ThreeScene.vue'
+import ExplainerScene from '@/components/three/ExplainerScene.vue'
 import type { ThreeApi } from '@/components/three/types'
+import { resolveCssColor, withAlpha } from '@/lib/color'
+import { makeCanvasTexture, makeShadowTexture, makeSlab, roundedRect } from '@/lib/three/canvas'
+import { createRootScaling, damp } from '@/lib/three/motion'
 
 const steps = [
   {
@@ -42,264 +44,150 @@ function onStep(index: number) {
   currentStep.value = index
 }
 
-function resolveColor(host: HTMLElement, variable: string, fallback: string): string {
-  const probe = document.createElement('span')
-  probe.style.cssText = `position:absolute;visibility:hidden;color:var(${variable}, ${fallback})`
-  host.appendChild(probe)
-  const raw = getComputedStyle(probe).color || fallback
-  probe.remove()
-  const ctx = document.createElement('canvas').getContext('2d')
-  if (!ctx) return raw
-  ctx.fillStyle = '#010203'
-  const sentinel = ctx.fillStyle
-  ctx.fillStyle = raw
-  return ctx.fillStyle === sentinel ? fallback : ctx.fillStyle
-}
-
-function parseColor(input: string): [number, number, number] {
-  const value = input.trim()
-  if (value.startsWith('#')) {
-    let hex = value.slice(1)
-    if (hex.length === 3) hex = hex.split('').map(c => c + c).join('')
-    return [
-      Number.parseInt(hex.slice(0, 2), 16),
-      Number.parseInt(hex.slice(2, 4), 16),
-      Number.parseInt(hex.slice(4, 6), 16),
-    ]
-  }
-  const match = value.match(/rgba?\(([^)]+)\)/)
-  if (match) {
-    const parts = match[1]!.split(/[,\s/]+/).filter(Boolean).map(Number)
-    return [parts[0] ?? 128, parts[1] ?? 128, parts[2] ?? 128]
-  }
-  return [128, 128, 128]
-}
-
-function withAlpha(color: string, alpha: number): string {
-  const [r, g, b] = parseColor(color)
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`
-}
-
-function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  const radius = Math.min(r, w / 2, h / 2)
-  ctx.beginPath()
-  ctx.moveTo(x + radius, y)
-  ctx.arcTo(x + w, y, x + w, y + h, radius)
-  ctx.arcTo(x + w, y + h, x, y + h, radius)
-  ctx.arcTo(x, y + h, x, y, radius)
-  ctx.arcTo(x, y, x + w, y, radius)
-  ctx.closePath()
-}
-
 function makeDeviceTexture(kind: 'client' | 'server', ink: string, panel: string, border: string): THREE.CanvasTexture {
   const cw = 512
   const ch = 372
-  const canvas = document.createElement('canvas')
-  canvas.width = cw
-  canvas.height = ch
-  const ctx = canvas.getContext('2d')!
-  const headerH = 62
-  const padX = 26
+  return makeCanvasTexture(cw, ch, (ctx) => {
+    const headerH = 62
+    const padX = 26
 
-  ctx.fillStyle = panel
-  ctx.fillRect(0, 0, cw, ch)
+    ctx.fillStyle = panel
+    ctx.fillRect(0, 0, cw, ch)
 
-  const header = ctx.createLinearGradient(0, 0, cw, headerH)
-  header.addColorStop(0, '#8d7ef8')
-  header.addColorStop(1, '#5c4cd8')
-  ctx.fillStyle = header
-  ctx.fillRect(0, 0, cw, headerH)
+    const header = ctx.createLinearGradient(0, 0, cw, headerH)
+    header.addColorStop(0, '#8d7ef8')
+    header.addColorStop(1, '#5c4cd8')
+    ctx.fillStyle = header
+    ctx.fillRect(0, 0, cw, headerH)
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.95)'
-  ctx.font = '700 25px ui-monospace, SFMono-Regular, Menlo, monospace'
-  ctx.textAlign = 'left'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(kind === 'client' ? 'CLIENT' : 'SERVER', padX, headerH * 0.54)
-
-  for (let i = 0; i < 3; i += 1) {
-    ctx.beginPath()
-    ctx.arc(cw - padX - i * 20, headerH * 0.5, 4.5, 0, Math.PI * 2)
-    ctx.fillStyle = `rgba(255, 255, 255, ${0.9 - i * 0.16})`
-    ctx.fill()
-  }
-
-  const discX = 108
-  const discY = 196
-  const discR = 58
-  ctx.beginPath()
-  ctx.arc(discX, discY, discR, 0, Math.PI * 2)
-  ctx.fillStyle = accent
-  ctx.fill()
-
-  ctx.strokeStyle = '#ffffff'
-  ctx.fillStyle = '#ffffff'
-  ctx.lineWidth = 7
-  ctx.lineJoin = 'round'
-  ctx.lineCap = 'round'
-
-  if (kind === 'client') {
-    ctx.font = '700 47px ui-monospace, SFMono-Regular, Menlo, monospace'
-    ctx.textAlign = 'center'
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)'
+    ctx.font = '700 25px ui-monospace, SFMono-Regular, Menlo, monospace'
+    ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    ctx.fillText('>_', discX, discY + 2)
-  } else {
+    ctx.fillText(kind === 'client' ? 'CLIENT' : 'SERVER', padX, headerH * 0.54)
+
     for (let i = 0; i < 3; i += 1) {
-      const y = discY - 24 + i * 24
-      roundedRect(ctx, discX - 30, y - 8, 60, 16, 4)
-      ctx.stroke()
       ctx.beginPath()
-      ctx.arc(discX - 20, y, 3, 0, Math.PI * 2)
+      ctx.arc(cw - padX - i * 20, headerH * 0.5, 4.5, 0, Math.PI * 2)
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.9 - i * 0.16})`
       ctx.fill()
     }
-  }
 
-  ctx.textAlign = 'left'
-  ctx.fillStyle = ink
-  ctx.font = '700 56px ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif'
-  ctx.fillText(kind === 'client' ? 'Client' : 'Server', 192, 176)
+    const discX = 108
+    const discY = 196
+    const discR = 58
+    ctx.beginPath()
+    ctx.arc(discX, discY, discR, 0, Math.PI * 2)
+    ctx.fillStyle = accent
+    ctx.fill()
 
-  ctx.fillStyle = withAlpha(ink, 0.72)
-  ctx.font = '500 24px ui-monospace, SFMono-Regular, Menlo, monospace'
-  ctx.fillText(kind === 'client' ? 'ephemeral port 51234' : 'listening on :443', 192, 232)
+    ctx.strokeStyle = '#ffffff'
+    ctx.fillStyle = '#ffffff'
+    ctx.lineWidth = 7
+    ctx.lineJoin = 'round'
+    ctx.lineCap = 'round'
 
-  ctx.strokeStyle = withAlpha(border, 0.95)
-  ctx.lineWidth = 3
-  roundedRect(ctx, padX, 292, cw - padX * 2, 44, 14)
-  ctx.stroke()
-  ctx.fillStyle = withAlpha(ink, 0.72)
-  ctx.font = '600 20px ui-sans-serif, system-ui, sans-serif'
-  ctx.fillText(kind === 'client' ? 'waits for a response' : 'accepts connections', padX + 18, 314)
+    if (kind === 'client') {
+      ctx.font = '700 47px ui-monospace, SFMono-Regular, Menlo, monospace'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('>_', discX, discY + 2)
+    } else {
+      for (let i = 0; i < 3; i += 1) {
+        const y = discY - 24 + i * 24
+        roundedRect(ctx, discX - 30, y - 8, 60, 16, 4)
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.arc(discX - 20, y, 3, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
 
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 8
-  texture.needsUpdate = true
-  return texture
+    ctx.textAlign = 'left'
+    ctx.fillStyle = ink
+    ctx.font = '700 56px ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif'
+    ctx.fillText(kind === 'client' ? 'Client' : 'Server', 192, 176)
+
+    ctx.fillStyle = withAlpha(ink, 0.72)
+    ctx.font = '500 24px ui-monospace, SFMono-Regular, Menlo, monospace'
+    ctx.fillText(kind === 'client' ? 'ephemeral port 51234' : 'listening on :443', 192, 232)
+
+    ctx.strokeStyle = withAlpha(border, 0.95)
+    ctx.lineWidth = 3
+    roundedRect(ctx, padX, 292, cw - padX * 2, 44, 14)
+    ctx.stroke()
+    ctx.fillStyle = withAlpha(ink, 0.72)
+    ctx.font = '600 20px ui-sans-serif, system-ui, sans-serif'
+    ctx.fillText(kind === 'client' ? 'waits for a response' : 'accepts connections', padX + 18, 314)
+  }, { anisotropy: 8 })
 }
 
 function makePacketTexture(label: string, detail: string, ink: string, panel: string, border: string): THREE.CanvasTexture {
   const cw = 448
   const ch = 224
-  const canvas = document.createElement('canvas')
-  canvas.width = cw
-  canvas.height = ch
-  const ctx = canvas.getContext('2d')!
-  roundedRect(ctx, 10, 10, cw - 20, ch - 20, 32)
-  ctx.fillStyle = panel
-  ctx.fill()
-  ctx.strokeStyle = accent
-  ctx.lineWidth = 7
-  ctx.stroke()
+  return makeCanvasTexture(cw, ch, (ctx) => {
+    roundedRect(ctx, 10, 10, cw - 20, ch - 20, 32)
+    ctx.fillStyle = panel
+    ctx.fill()
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 7
+    ctx.stroke()
 
-  roundedRect(ctx, 34, 34, 72, 24, 12)
-  ctx.fillStyle = accent
-  ctx.fill()
-  ctx.fillStyle = '#ffffff'
-  ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, monospace'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText('TCP', 70, 47)
+    roundedRect(ctx, 34, 34, 72, 24, 12)
+    ctx.fillStyle = accent
+    ctx.fill()
+    ctx.fillStyle = '#ffffff'
+    ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, monospace'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('TCP', 70, 47)
 
-  ctx.fillStyle = accent
-  ctx.font = '800 64px ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif'
-  ctx.fillText(label, cw / 2, 106)
+    ctx.fillStyle = accent
+    ctx.font = '800 64px ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif'
+    ctx.fillText(label, cw / 2, 106)
 
-  ctx.fillStyle = withAlpha(ink, 0.78)
-  ctx.font = '600 29px ui-monospace, SFMono-Regular, Menlo, monospace'
-  ctx.fillText(detail, cw / 2, 168)
+    ctx.fillStyle = withAlpha(ink, 0.78)
+    ctx.font = '600 29px ui-monospace, SFMono-Regular, Menlo, monospace'
+    ctx.fillText(detail, cw / 2, 168)
 
-  ctx.strokeStyle = withAlpha(border, 0.85)
-  ctx.lineWidth = 2
-  roundedRect(ctx, 10, 10, cw - 20, ch - 20, 32)
-  ctx.stroke()
-
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 8
-  texture.needsUpdate = true
-  return texture
+    ctx.strokeStyle = withAlpha(border, 0.85)
+    ctx.lineWidth = 2
+    roundedRect(ctx, 10, 10, cw - 20, ch - 20, 32)
+    ctx.stroke()
+  }, { anisotropy: 8 })
 }
 
 function makeEstablishedTexture(panel: string): THREE.CanvasTexture {
   const cw = 512
   const ch = 128
-  const canvas = document.createElement('canvas')
-  canvas.width = cw
-  canvas.height = ch
-  const ctx = canvas.getContext('2d')!
-  roundedRect(ctx, 8, 8, cw - 16, ch - 16, 44)
-  ctx.fillStyle = panel
-  ctx.fill()
-  ctx.strokeStyle = connectedColor
-  ctx.lineWidth = 6
-  ctx.stroke()
+  return makeCanvasTexture(cw, ch, (ctx) => {
+    roundedRect(ctx, 8, 8, cw - 16, ch - 16, 44)
+    ctx.fillStyle = panel
+    ctx.fill()
+    ctx.strokeStyle = connectedColor
+    ctx.lineWidth = 6
+    ctx.stroke()
 
-  ctx.beginPath()
-  ctx.arc(64, ch / 2, 24, 0, Math.PI * 2)
-  ctx.fillStyle = connectedColor
-  ctx.fill()
-  ctx.strokeStyle = '#ffffff'
-  ctx.lineWidth = 5
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  ctx.beginPath()
-  ctx.moveTo(53, ch / 2 + 1)
-  ctx.lineTo(61, ch / 2 + 9)
-  ctx.lineTo(75, ch / 2 - 8)
-  ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(64, ch / 2, 24, 0, Math.PI * 2)
+    ctx.fillStyle = connectedColor
+    ctx.fill()
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineWidth = 5
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.beginPath()
+    ctx.moveTo(53, ch / 2 + 1)
+    ctx.lineTo(61, ch / 2 + 9)
+    ctx.lineTo(75, ch / 2 - 8)
+    ctx.stroke()
 
-  ctx.fillStyle = connectedColor
-  ctx.font = '700 30px ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif'
-  ctx.textAlign = 'left'
-  ctx.textBaseline = 'middle'
-  ctx.fillText('Connection established', 104, ch / 2 + 1)
-
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 8
-  texture.needsUpdate = true
-  return texture
-}
-
-function makeShadowTexture(ink: string): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 128
-  const ctx = canvas.getContext('2d')!
-  const gradient = ctx.createRadialGradient(128, 64, 4, 128, 64, 124)
-  gradient.addColorStop(0, withAlpha(ink, 0.2))
-  gradient.addColorStop(0.55, withAlpha(ink, 0.07))
-  gradient.addColorStop(1, withAlpha(ink, 0))
-  ctx.fillStyle = gradient
-  ctx.fillRect(0, 0, 256, 128)
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  return texture
-}
-
-function makeSlab(
-  texture: THREE.Texture,
-  w: number,
-  h: number,
-  depth: number,
-  ink: string,
-  panel: string,
-): { mesh: THREE.Mesh, materials: THREE.MeshStandardMaterial[] } {
-  const base = new THREE.Color(panel)
-  const inkColor = new THREE.Color(ink)
-  const side = (shade: number) => new THREE.MeshStandardMaterial({
-    color: base.clone().lerp(inkColor, shade),
-    roughness: 0.58,
-    metalness: 0.04,
-  })
-  const face = new THREE.MeshStandardMaterial({
-    map: texture,
-    roughness: 0.48,
-    metalness: 0.02,
-  })
-  const materials: THREE.MeshStandardMaterial[] = [side(0.1), side(0.16), side(0.06), side(0.2), face, side(0.2)]
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), materials)
-  return { mesh, materials }
+    ctx.fillStyle = connectedColor
+    ctx.font = '700 30px ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif'
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('Connection established', 104, ch / 2 + 1)
+  }, { anisotropy: 8 })
 }
 
 function onReady(ready: ThreeApi) {
@@ -309,9 +197,9 @@ function onReady(ready: ThreeApi) {
   textures = []
 
   const host = ready.element
-  const ink = resolveColor(host, '--h-fg', '#1c1d21')
-  const panel = resolveColor(host, '--h-panel', '#f6f7f9')
-  const border = resolveColor(host, '--h-bd', '#d9dbe2')
+  const ink = resolveCssColor(host, '--h-fg', '#1c1d21')
+  const panel = resolveCssColor(host, '--h-panel', '#f6f7f9')
+  const border = resolveCssColor(host, '--h-bd', '#d9dbe2')
 
   const { scene, camera } = ready
   scene.add(new THREE.HemisphereLight(0xffffff, 0x55606f, 1.55))
@@ -437,8 +325,13 @@ function onReady(ready: ThreeApi) {
   shadow.position.set(0, -0.78, 0.05)
   root.add(shadow)
 
-  const initialRadius = camera.position.length() || 5.7
-  const halfFov = THREE.MathUtils.degToRad(camera.fov / 2)
+  const updateRootScale = createRootScaling(camera, root, {
+    fallbackRadius: 5.7,
+    fallbackAspect: 2.4,
+    divisor: 6.4,
+    min: 0.72,
+    max: 1.25,
+  })
   const greenAmt = [0, 0]
   const pulseAmt = [0, 0]
   let wasStep = -1
@@ -448,8 +341,7 @@ function onReady(ready: ThreeApi) {
   let responseAmt = 0.42
 
   stopFrame = ready.onFrame(({ dt, elapsed }) => {
-    const visibleWidth = 2 * initialRadius * Math.tan(halfFov) * (camera.aspect || 2.4)
-    root.scale.setScalar(THREE.MathUtils.clamp(visibleWidth / 6.4, 0.72, 1.25))
+    updateRootScale()
     const step = currentStep.value
     if (step !== wasStep) {
       wasStep = step
@@ -472,9 +364,9 @@ function onReady(ready: ThreeApi) {
 
     for (let i = 0; i < 2; i += 1) {
       const targetGreen = connected ? 1 : 0
-      greenAmt[i] = greenAmt[i]! + (targetGreen - greenAmt[i]!) * (1 - Math.exp(-dt * 6))
+      greenAmt[i] = damp(greenAmt[i]!, targetGreen, dt, 6)
       const activeTarget = (i === senderIndex && senderActive) || (i === receiverIndex && receiverActive) ? 1 : 0
-      pulseAmt[i] = pulseAmt[i]! + (activeTarget - pulseAmt[i]!) * (1 - Math.exp(-dt * 9))
+      pulseAmt[i] = damp(pulseAmt[i]!, activeTarget, dt, 9)
       const ring = rings[i]!
       const material = ring.material as THREE.MeshBasicMaterial
       const green = greenAmt[i]!
@@ -494,8 +386,8 @@ function onReady(ready: ThreeApi) {
 
     const requestTarget = step === 1 ? 0.34 : connected ? 0.78 : 0.68
     const responseTarget = step === 1 ? 0.68 : connected ? 0.78 : 0.34
-    requestAmt += (requestTarget - requestAmt) * (1 - Math.exp(-dt * 6))
-    responseAmt += (responseTarget - responseAmt) * (1 - Math.exp(-dt * 6))
+    requestAmt = damp(requestAmt, requestTarget, dt, 6)
+    responseAmt = damp(responseAmt, responseTarget, dt, 6)
     const greenEase = Math.max(greenAmt[0]!, greenAmt[1]!)
     requestMaterial.opacity = requestAmt
     responseMaterial.opacity = responseAmt
@@ -520,7 +412,7 @@ function onReady(ready: ThreeApi) {
     }
 
     const establishedTarget = connected ? 1 : 0
-    establishedAmt += (establishedTarget - establishedAmt) * (1 - Math.exp(-dt * 6))
+    establishedAmt = damp(establishedAmt, establishedTarget, dt, 6)
     established.visible = establishedAmt > 0.01
     const estMaterial = established.material as THREE.MeshBasicMaterial
     estMaterial.opacity = establishedAmt
@@ -539,26 +431,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="hw-scope hw-widget">
-    <StepStage :steps="steps" aspect="680 / 210" :aria-label="labels.join('. ')" @change="onStep">
-      <div class="relative h-full w-full">
-        <ThreeScene
-          bare
-          height="100%"
-          :lights="false"
-          :camera-position="[0.05, 1.3, 5.55]"
-          :fov="32"
-          controls="orbit"
-          :rotate-limit="0.42"
-          :pitch-limit="0.22"
-          :zoom-min="4.5"
-          :zoom-max="7.4"
-          @ready="onReady"
-        />
-        <div class="pointer-events-none absolute bottom-2.5 right-3 hidden text-[10px] text-muted-foreground @min-[520px]:block">
-          Drag to rotate · Scroll to zoom
-        </div>
-      </div>
-    </StepStage>
-  </div>
+  <ExplainerScene
+    :steps="steps"
+    :aria-label="labels.join('. ')"
+    :camera-position="[0.05, 1.3, 5.55]"
+    :fov="32"
+    :pitch-limit="0.22"
+    :zoom-min="4.5"
+    :zoom-max="7.4"
+    @change="onStep"
+    @ready="onReady"
+  />
 </template>

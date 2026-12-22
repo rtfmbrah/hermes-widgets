@@ -33,16 +33,19 @@ If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-t
 | Area | Files |
 |---|---|
 | Widgets | `src/widgets/*.vue`, registered in `src/widgets/registry.ts` |
-| Chart templates | `src/components/chart/LinePlot.vue`, `src/components/chart/BarChart.vue`, `src/components/chart/ScatterPlot.vue`, `src/components/chart/Heatmap.vue`, `src/components/chart/heatmap.ts`, `src/components/chart/Sparkline.vue`, `src/components/chart/GanttChart.vue`, `src/components/chart/gantt.ts`, `src/components/chart/KpiCard.vue` |
+| Chart templates | `src/components/chart/LinePlot.vue`, `src/components/chart/BarChart.vue`, `src/components/chart/ScatterPlot.vue`, `src/components/chart/Heatmap.vue`, `src/components/chart/heatmap.ts`, `src/components/chart/Sparkline.vue`, `src/components/chart/GanttChart.vue`, `src/components/chart/gantt.ts`, `src/components/chart/KpiCard.vue`, `SvgChartTooltip.vue` |
+| Controls | `src/components/controls/SliderField.vue`, `SwitchField.vue`, `SegmentedControl.vue` |
+| Shared chart internals | `src/composables/useElementWidth.ts`, `src/lib/chart/scale.ts`, `tooltip.ts` |
 | Diagram templates | `src/components/diagram/SequenceDiagram.vue`, `src/components/diagram/TimingDiagram.vue`, `src/components/diagram/timing.ts`, `src/components/diagram/NodeGraph.vue`, `src/components/diagram/graph.ts`, `src/components/diagram/StateMachine.vue`, `src/components/diagram/statemachine.ts`, `src/components/diagram/PipelineDiagram.vue`, `src/components/diagram/pipeline.ts`, `src/components/diagram/MemoryMap.vue`, `src/components/diagram/memory.ts` |
 | Math templates (KaTeX, matrix, vector field, 3D surface, Taylor) | `src/components/math/Formula.vue`, `src/components/math/Derivation.vue`, `src/components/math/MatrixTransform.vue`, `src/components/math/VectorField.vue`, `src/components/math/SurfacePlot.vue`, `src/components/math/TaylorApprox.vue` |
 | KaTeX fonts/stylesheet trim | `src/assets/katex.css`, `scripts/trim-katex-css.mjs` |
 | Function plot + math parser | `src/widgets/FunctionPlot.vue`, `src/lib/math/expression.ts` |
 | Demos (charts, sequence, timing, math) | `src/widgets/ScatterDemo.vue`, `src/widgets/HeatmapDemo.vue`, `src/widgets/SparklineDemo.vue`, `src/widgets/BarChartDemo.vue`, `src/widgets/SequenceDemo.vue`, `src/widgets/TimingDemo.vue`, `src/widgets/DijkstraDemo.vue`, `src/widgets/StateMachineDemo.vue`, `src/widgets/PipelineDemo.vue`, `src/widgets/MemoryDemo.vue`, `src/widgets/FlashcardsDemo.vue`, `src/widgets/GanttDemo.vue`, `src/widgets/MathDemo.vue`, `src/widgets/MatrixDemo.vue`, `src/widgets/VectorFieldDemo.vue`, `src/widgets/SurfaceDemo.vue`, `src/widgets/TaylorDemo.vue` |
 | Finance/what-if example | `src/widgets/CompoundInterest.vue` |
-| 3D template | `src/components/three/ThreeScene.vue`, `src/components/three/types.ts` |
+| 3D template | `src/components/three/ThreeScene.vue`, `ExplainerScene.vue`, `types.ts` |
+| 3D shared helpers | `src/lib/three/canvas.ts`, `src/lib/three/motion.ts`, `src/lib/color.ts` |
 | 3D playground | `src/widgets/ThreePlayground.vue` |
-| Molecule viewer template + data | `src/components/chemistry/MoleculeViewer.vue`, `types.ts`, `elements.ts`, `molecules.ts` |
+| Molecule viewer template + data | `src/components/chemistry/MoleculeViewer.vue`, `scene.ts`, `types.ts`, `elements.ts`, `molecules.ts` |
 | Molecule demo | `src/widgets/MoleculeDemo.vue` |
 | Flashcard template | `src/components/study/Flashcards.vue`, `src/components/study/flashcards.ts` |
 | Step timeline template | `src/components/scrolly/StepStage.vue` |
@@ -57,7 +60,7 @@ If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-t
 ## Non-negotiables
 
 - **English only** in code, comments, error messages, README, aria labels and every visible UI string. Keep chat replies in the user's language.
-- **Root wrapper:** `<div class="hw-scope hw-widget">`, with `.hw-title` and `.hw-lead` for the demo header. These shared classes live in `src/assets/index.css`; do not hand-copy the old `@container p-4 pb-3` utilities or heading text classes. Style with semantic tokens (`text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, etc.); never redeclare the frame-injected `--foreground`, `--muted-foreground`, `--accent`, `--border` or `--card` variables. Use shadcn-vue `Button` + Lucide icons for controls, `Formula` for typeset math, and the existing chart/diagram templates before styling something new.
+- **Root wrapper:** `<div class="hw-scope hw-widget">`, with `.hw-title` and `.hw-lead` for the demo header. These shared classes live in `src/assets/index.css`; do not hand-copy the old `@container p-4 pb-3` utilities or heading text classes. Style with semantic tokens (`text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, etc.); never redeclare the frame-injected `--foreground`, `--muted-foreground`, `--accent`, `--border` or `--card` variables. Use shadcn-vue `Button` + Lucide icons for controls, the shared `SliderField`/`SwitchField`/`SegmentedControl` wrappers for inputs, `Formula` for typeset math, and the existing chart/diagram templates before styling something new.
 - **Self-contained:** no external fonts, CDNs, scripts or remote images. Everything inline.
 - **Responsive via container queries** (`@min-[620px]:...`), not viewport breakpoints. `.hw-widget` provides the inline-size container; if you need a different container, keep that wrapper. Avoid shadcn-vue portaled components (Select, Tooltip, Popover) inside widgets — they leave `.hw-scope` and lose theme variables.
 - **Compact:** aim for ≤ 380 px total height at desktop chat width (explainers use `StepStage` `aspect="680 / 210"`, ~373 px total at 928 px width), no horizontal overflow at 360 px, no internal scroll containers. Keep `html, body { overflow: hidden; }` in `src/assets/index.css` so the preview iframe cannot pick up a stray scrollbar.

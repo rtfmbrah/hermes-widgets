@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed } from 'vue'
+import { useElementWidth } from '@/composables/useElementWidth'
 import type { GanttMarker, GanttRow, GanttSegment } from './gantt'
 
 const props = withDefaults(defineProps<{
@@ -17,30 +18,7 @@ const props = withDefaults(defineProps<{
   label: 'Gantt chart',
 })
 
-const host = ref<HTMLDivElement | null>(null)
-const width = ref(420)
-let observer: ResizeObserver | null = null
-
-onMounted(() => {
-  measure()
-  const el = host.value
-  if (!el) return
-  observer = new ResizeObserver(measure)
-  observer.observe(el)
-  window.addEventListener('resize', measure)
-})
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  window.removeEventListener('resize', measure)
-})
-
-function measure() {
-  const el = host.value
-  if (!el) return
-  const w = el.clientWidth
-  if (w) width.value = Math.max(220, Math.round(w))
-}
+const { setHost, width } = useElementWidth({ initialWidth: 420, minWidth: 220 })
 
 const compact = computed(() => width.value < 480)
 const rowH = computed(() => props.rowHeight || (compact.value ? 24 : 30))
@@ -179,7 +157,7 @@ const cursor = computed(() => {
 </script>
 
 <template>
-  <div ref="host" class="w-full">
+  <div :ref="setHost" class="w-full">
     <svg
       :width="width"
       :height="chartHeight"

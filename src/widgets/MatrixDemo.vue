@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
-import { Slider } from '@/components/ui/slider'
+import SliderField from '@/components/controls/SliderField.vue'
 import Formula from '@/components/math/Formula.vue'
 import MatrixTransform from '@/components/math/MatrixTransform.vue'
 
@@ -19,9 +19,8 @@ function fmt(v: number) {
   return (Math.abs(v) < 0.005 ? 0 : v).toFixed(2)
 }
 
-function setEntry(key: Entry, values: number[] | undefined) {
-  const value = values?.[0]
-  if (value !== undefined) entries[key] = value
+function setEntry(key: Entry, value: number) {
+  entries[key] = value
 }
 
 const matrix = computed<[number, number, number, number]>(() => [entries.a, entries.b, entries.c, entries.d])
@@ -70,23 +69,20 @@ const detStyle = computed(() => {
         </div>
 
         <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5">
-          <div v-for="f in fields" :key="f.key">
-            <div class="flex items-baseline justify-between gap-2">
-              <span class="font-serif text-[12px] italic text-muted-foreground">
-                {{ f.key }}
-              </span>
-              <span class="font-mono text-[11px] tabular-nums">{{ fmt(entries[f.key]) }}</span>
-            </div>
-            <Slider
-              class="mt-1.5"
-              :model-value="[entries[f.key]]"
-              :min="-2"
-              :max="2"
-              :step="0.25"
-              :aria-label="`Matrix entry ${f.key}`"
-              @update:model-value="(v) => setEntry(f.key, v)"
-            />
-          </div>
+          <SliderField
+            v-for="f in fields"
+            :key="f.key"
+            :label="f.key"
+            label-class="font-serif text-[12px] italic text-muted-foreground"
+            value-class="font-mono text-[11px] tabular-nums"
+            :model-value="entries[f.key]"
+            :min="-2"
+            :max="2"
+            :step="0.25"
+            :aria-label="`Matrix entry ${f.key}`"
+            :format="fmt"
+            @update:model-value="(v) => setEntry(f.key, v)"
+          />
         </div>
 
         <p class="mt-3 text-[10.5px] leading-snug text-muted-foreground">

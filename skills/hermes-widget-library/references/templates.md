@@ -66,7 +66,7 @@ interface BarSeries {
 | `hover` | `true` | Column highlight and tooltip |
 | `label` | `'Bar chart'` | aria-label / SVG title |
 
-Colors come from `series[i].color`, otherwise the built-in 5-color palette. For negative bars the baseline is zero; interior stacked segments stay square, only outer ends are rounded. Host is flexible (`w-full`); width comes from a `ResizeObserver`. See `src/widgets/BarChartDemo.vue` for the grouped/stacked `ToggleGroup`.
+Colors come from `series[i].color`, otherwise the built-in 5-color palette. For negative bars the baseline is zero; interior stacked segments stay square, only outer ends are rounded. Host is flexible (`w-full`); width comes from a `ResizeObserver`. See `src/widgets/BarChartDemo.vue` for the grouped/stacked `SegmentedControl`.
 
 ## TimingDiagram (`src/components/diagram/TimingDiagram.vue`)
 
@@ -123,7 +123,7 @@ Props: `steps` (required), `active` (`number | null`, default `null`), `start` (
 
 ## MatrixTransform (`src/components/math/MatrixTransform.vue`)
 
-Props: `matrix` (required, `[a, b, c, d]` row-major: `[[a, b], [c, d]]`), `range` (`3`, half-width of the plotted grid in units), `label` (accessible description). Draws a responsive SVG with the original grid, the mapped integer grid, the original unit square (dashed) and its image (filled), the transformed basis vectors `e₁′` (accent) and `e₂′` (green), and colours the image square by determinant sign: accent > 0, amber < 0, red ≈ 0. Pair with `Slider` controls in a widget; `src/widgets/MatrixDemo.vue` shows the 2×2 slider grid, live KaTeX matrix readout and determinant badge. Keep the plot around 220–230 px wide and use a container-query breakpoint to stack controls below 560 px.
+Props: `matrix` (required, `[a, b, c, d]` row-major: `[[a, b], [c, d]]`), `range` (`3`, half-width of the plotted grid in units), `label` (accessible description). Draws a responsive SVG with the original grid, the mapped integer grid, the original unit square (dashed) and its image (filled), the transformed basis vectors `e₁′` (accent) and `e₂′` (green), and colours the image square by determinant sign: accent > 0, amber < 0, red ≈ 0. Pair with `SliderField` controls in a widget; `src/widgets/MatrixDemo.vue` shows the 2×2 slider grid, live KaTeX matrix readout and determinant badge. Keep the plot around 220–230 px wide and use a container-query breakpoint to stack controls below 560 px.
 
 ## VectorField (`src/components/math/VectorField.vue`)
 
@@ -155,7 +155,25 @@ Props: `curves?: Array<{ expr: string; color?: string; name?: string }>`, `xMin?
 
 ## CompoundInterest (`src/widgets/CompoundInterest.vue`)
 
-No props; self-contained example of the calculator pattern: reactive numeric inputs + shadcn-vue `Slider` rows in a `fields` array, computed series passed to `LinePlot`, `formatEuro`/`formatNumber` formatting. Copy its field array and computed series to build another what-if calculator. Change labels, slider ranges and defaults in `fields`.
+No props; self-contained example of the calculator pattern: reactive numeric inputs + `SliderField` rows in a `fields` array, computed series passed to `LinePlot`, `formatEuro`/`formatNumber` formatting. Copy its field array and computed series to build another what-if calculator. Change labels, slider ranges and defaults in `fields`.
+
+## Controls (`src/components/controls/`)
+
+Use these wrappers instead of hand-written shadcn slider, switch, or toggle-group markup.
+
+- `SliderField`: props `label` (required), `modelValue: number`, `min` (`0`), `max` (`100`), `step` (`1`), `format?: (value) => string`, `layout: 'stacked' | 'inline'` (`'stacked'`), `labelClass`, `valueClass`, `ariaLabel`, `class`; emits `update:modelValue`. Optional `#label` slot. Stacked shows the label/value header above the slider; inline puts label, flexible slider, and right-aligned value in one row (pass `gap-*` through `class`).
+- `SwitchField`: props `label`, `modelValue: boolean`, `disabled` (`false`), `title`, `ariaLabel`; emits `update:modelValue`. The switch-thumb contrast fix lives in `.hw-scope` in `src/assets/index.css`.
+- `SegmentedControl`: generic over `T extends string`; props `options` (`{ value: T, label: string }[]`), `modelValue: T`, `ariaLabel`; emits `update:modelValue`. Renders a single-select outline `ToggleGroup` (small).
+
+## ExplainerScene (`src/components/three/ExplainerScene.vue`)
+
+Props: `steps`, `ariaLabel` (`'Animated explainer'`), `cameraPosition` (`[1.15, 1.65, 4.95]`), `fov` (`34`), `rotateLimit` (`0.42`), `pitchLimit` (`0.24`), `zoomMin` (`4.3`), `zoomMax` (`7.1`), `lights` (`false`), `hint` (`'Drag to rotate · Scroll to zoom'`), `showHint` (`true`), `aspect` (`'680 / 210'`), `autoplay` (`true`), `loop` (`true`), `interval` (`3800`). Emits `ready(api)` and `change(index)`. Renders the `hw-scope hw-widget` root, `StepStage`, a bare `ThreeScene` with limited orbit, and the quiet bottom-right hint. Put scene-building code in the consuming widget's `@ready` handler; use `makeCanvasTexture`/`makeShadowTexture`/`makeSlab` (`src/lib/three/canvas.ts`), `withAlpha`/`resolveCssColor` (`src/lib/color.ts`), and `damp`/`createRootScaling` (`src/lib/three/motion.ts`).
+
+## Shared internals
+
+- `useElementWidth({ initialWidth, minWidth, initialHeight, minHeight })` (`src/composables/useElementWidth.ts`) returns `{ host, setHost, width, height }`; bind `:ref="setHost"` on the measured element. Used by every chart and diagram.
+- `src/lib/chart/scale.ts` exports `niceStep` and `buildTicks`; `src/lib/chart/tooltip.ts` exports `SvgTooltipLine`, `TOOLTIP_ROW_HEIGHT`, `tooltipBoxHeight`, `estimateTooltipWidth`, `clampTooltipLeft`; `src/components/chart/SvgChartTooltip.vue` renders the in-SVG tooltip with `variant: 'lines' | 'dot' | 'square'`.
+- `src/components/chemistry/scene.ts` exports `createAtomMaterial`, `makeAtomMesh`, `buildBond`, `disposeGroup` for shared molecule/reaction scene construction.
 
 ## SceneHint (`src/components/three/SceneHint.vue`)
 
@@ -221,7 +239,7 @@ interface Molecule { name: string; formula: string; atoms: Atom[]; bonds: Bond[]
 
 Props: `molecule` (`Molecule`), `mode` (`'ball-stick'` | `'space-filling'`, default `'ball-stick'`), `height` (`260`), `autoRotate` (`false`), `showHint` (`true`), `showTooltip` (`true`), `showVdw` (`false`), `hint` (default `Drag to rotate · Scroll to zoom`), `label`. Emits `select(atom)` on click and `hover(atom)` while moving over atoms; selected atom keeps an emissive accent highlight. Hovering an atom shows a compact card next to the cursor (element name, atom id, symbol/bond count, optional charge badge, mass, protons, neutrons, electrons adjusted for charge, electronegativity, vdW radius). Placement tries right/left/below/above and clamps inside the viewport; the `atom-card` slot receives `{ atom, element, stats }` to replace its content. `elements.ts` carries `atomicNumber`, `atomicMass`, and `electronegativity` per element (unknown elements fall back to dashes); `spaceRadius` is the vdW radius. The `#overlay` caption uses the shared `SceneHint`, matching `ThreePlayground` and `SurfacePlot`. `showVdw` is hover-only: the hovered atom gets a faint translucent sphere at its `spaceRadius` (opacity 0.065) plus a dashed silhouette outline in the neutral foreground color. The outline is recomputed every frame from the sphere's tangent circle toward the camera (center offset `R²/D` along the camera direction, radius `R * sqrt(1 - R²/D²)`, oriented perpendicular to that direction), so it stays exactly on the vdW silhouette while orbiting and zooming; space filling disables the switch because atoms already use vdW radii. Coordinates are in Å and centered in the viewer; orientation is not changed by the component. `elements.ts` holds CPK colors plus `ballRadius` and `spaceRadius`; unknown elements fall back to a neutral gray. `molecules.ts` ships `WATER`, `ETHANOL`, and `CAFFEINE` (PubChem 3D conformers; water uses canonical bent geometry). Add a molecule by appending a `Molecule` object; no parser is needed.
 
-Double and triple bonds render as parallel offset cylinders (order 2/3) perpendicular to the camera direction, with two-tone color blending between atom colors. Camera fit uses atom extents along the view plane (`max(extentRight / tanH, extentUp / tanV) * 1.06 + depth * 0.5`) with `minDistance = distance * 0.5` and `maxDistance = distance * 1.9`. Use it inside a `hw-scope hw-widget` with shadcn `ToggleGroup`/`Switch` controls as in `MoleculeDemo.vue`: controls row `mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2`, buttons left, right-aligned `vdW` and `Spin` switches (`vdW` disabled and reset in space-filling mode). Desktop ~374 px; mobile ~433 px; export ~748 kB.
+Double and triple bonds render as parallel offset cylinders (order 2/3) perpendicular to the camera direction, with two-tone color blending between atom colors. Camera fit uses atom extents along the view plane (`max(extentRight / tanH, extentUp / tanV) * 1.06 + depth * 0.5`) with `minDistance = distance * 0.5` and `maxDistance = distance * 1.9`. Use it inside a `hw-scope hw-widget` with `SegmentedControl`/`SwitchField` controls as in `MoleculeDemo.vue`: controls row `mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2`, buttons left, right-aligned `vdW` and `Spin` switches (`vdW` disabled and reset in space-filling mode). Desktop ~374 px; mobile ~433 px; export ~748 kB.
 
 ## Formatting helpers (`src/lib/format.ts`)
 

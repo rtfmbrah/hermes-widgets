@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { formatNumber } from '@/lib/format'
+import { useElementWidth } from '@/composables/useElementWidth'
+import { buildTicks, niceStep } from '@/lib/chart/scale'
+import { clampTooltipLeft, estimateTooltipWidth, tooltipBoxHeight } from '@/lib/chart/tooltip'
+import SvgChartTooltip from './SvgChartTooltip.vue'
 
 interface ScatterPoint {
   x: number
@@ -38,31 +42,8 @@ const props = withDefaults(defineProps<{
   label: 'Scatter plot',
 })
 
-const host = ref<HTMLDivElement | null>(null)
+const { setHost, width } = useElementWidth({ initialWidth: 600, minWidth: 220 })
 const svg = ref<SVGSVGElement | null>(null)
-const width = ref(600)
-let observer: ResizeObserver | null = null
-
-onMounted(() => {
-  measure()
-  const el = host.value
-  if (!el) return
-  observer = new ResizeObserver(measure)
-  observer.observe(el)
-  window.addEventListener('resize', measure)
-})
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  window.removeEventListener('resize', measure)
-})
-
-function measure() {
-  const el = host.value
-  if (!el) return
-  const w = el.clientWidth
-  if (w) width.value = Math.max(220, Math.round(w))
-}
 
 const palette = ['var(--h-acc)', '#e0a43e', '#3aa87a', '#4a9bd8', '#d65f7c']
 const compact = computed(() => width.value < 480)
@@ -96,15 +77,6 @@ function pointColor(point: ScatterPoint): string {
 }
 
 const validPoints = computed(() => props.points.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y)))
-
-function niceStep(span: number, target: number): number {
-  if (!Number.isFinite(span) || span <= 0) return 1
-  const raw = span / Math.max(1, target)
-  const magnitude = 10 ** Math.floor(Math.log10(raw))
-  const normalized = raw / magnitude
-  const step = normalized < 1.5 ? 1 : normalized < 3 ? 2 : normalized < 7 ? 5 : 10
-  return step * magnitude
-}
 
 function autoDomain(values: number[], target: number): [number, number] {
   if (!values.length) return [0, 1]
@@ -150,16 +122,6 @@ function sx(v: number): number {
 function sy(v: number): number {
   const [lo, hi] = yDomain.value
   return pad.value.t + (1 - (v - lo) / (hi - lo)) * innerH.value
-}
-
-function buildTicks(min: number, max: number, target: number): number[] {
-  const step = niceStep(max - min, target)
-  const start = Math.ceil(min / step - 1e-9) * step
-  const out: number[] = []
-  for (let v = start; v <= max + step * 1e-6; v += step) {
-    out.push(Math.abs(v) < step * 1e-6 ? 0 : Number(v.toFixed(10)))
-  }
-  return out
 }
 
 const xTicks = computed(() => buildTicks(xDomain.value[0], xDomain.value[1], compact.value ? 5 : 6))
@@ -216,13 +178,13 @@ const tooltip = computed(() => {
   const yPrefix = props.yLabel ? `${props.yLabel}: ` : 'y: '
   lines.push({ text: `${xPrefix}${formatNumber(point.x, 2)}` })
   lines.push({ text: `${yPrefix}${formatNumber(point.y, 2)}` })
-  const boxW = Math.min(width.value - 8, Math.max(96, Math.max(...lines.map(l => l.text.length * (l.bold ? 6.3 : 5.8))) + 18))
-  const boxH = 12 + lines.length * 13
+  const boxW = estimateTooltipWidth(lines, { min: 96, max: width.value - 8, boldChar: 6.3 })
+  const boxH = tooltipBoxHeight(lines.length)
   const px = sx(point.x)
   const py = sy(point.y)
   let left = px + 12
   if (left + boxW > width.value - 4) left = px - 12 - boxW
-  left = Math.min(Math.max(4, left), Math.max(4, width.value - boxW - 4))
+  left = clampTooltipLeft(left, boxW, width.value)
   let top = py - boxH - 10
   if (top < 2) top = py + 12
   top = Math.min(Math.max(2, top), Math.max(2, props.height - boxH - 2))
@@ -269,7 +231,7 @@ function onPointerMove(event: PointerEvent) {
 </script>
 
 <template>
-  <div ref="host" class="relative w-full select-none">
+  <div :ref="setHost" class="relative w-full select-none">
     <svg
       ref="svg"
       :width="width"
@@ -413,26 +375,14 @@ function onPointerMove(event: PointerEvent) {
         {{ xLabel }}
       </text>
 
-      <g v-if="tooltip" :transform="`translate(${tooltip.left} ${tooltip.top})`">
-        <rect
-          :width="tooltip.boxW"
-          :height="tooltip.boxH"
-          rx="6"
-          fill="var(--h-panel)"
-          stroke="var(--h-bd)"
-        />
-        <text
-          v-for="(line, i) in tooltip.lines"
-          :key="`t${i}`"
-          x="9"
-          :y="13 + i * 13"
-          :fill="line.muted ? 'var(--h-mut)' : 'var(--h-fg)'"
-          font-size="10"
-          :font-weight="line.bold ? 600 : 400"
-        >
-          {{ line.text }}
-        </text>
-      </g>
+      <SvgChartTooltip
+        v-if="tooltip"
+        :x="tooltip.left"
+        :y="tooltip.top"
+        :width="tooltip.boxW"
+        :height="tooltip.boxH"
+        :lines="tooltip.lines"
+      />
     </svg>
 
     <div v-if="legendGroups.length" class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">

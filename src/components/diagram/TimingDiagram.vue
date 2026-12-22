@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed } from 'vue'
+import { useElementWidth } from '@/composables/useElementWidth'
+import { buildTicks } from '@/lib/chart/scale'
 import type { TimingSignal, TimingMarker } from './timing'
 
 const props = withDefaults(defineProps<{
@@ -14,30 +16,7 @@ const props = withDefaults(defineProps<{
   label: 'Timing diagram',
 })
 
-const host = ref<HTMLDivElement | null>(null)
-const width = ref(600)
-let observer: ResizeObserver | null = null
-
-onMounted(() => {
-  measure()
-  const el = host.value
-  if (!el) return
-  observer = new ResizeObserver(measure)
-  observer.observe(el)
-  window.addEventListener('resize', measure)
-})
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  window.removeEventListener('resize', measure)
-})
-
-function measure() {
-  const el = host.value
-  if (!el) return
-  const w = el.clientWidth
-  if (w) width.value = Math.max(240, Math.round(w))
-}
+const { setHost, width } = useElementWidth({ initialWidth: 600, minWidth: 240 })
 
 const compact = computed(() => width.value < 480)
 const nameFont = computed(() => compact.value ? 9.5 : 10.5)
@@ -75,24 +54,9 @@ function sx(t: number): number {
   return plotLeft.value + ((t - 0) / span) * (plotRight.value - plotLeft.value)
 }
 
-function niceStep(span: number, target: number): number {
-  if (!Number.isFinite(span) || span <= 0) return 1
-  const raw = span / Math.max(1, target)
-  const magnitude = 10 ** Math.floor(Math.log10(raw))
-  const normalized = raw / magnitude
-  const step = normalized < 1.5 ? 1 : normalized < 3 ? 2 : normalized < 7 ? 5 : 10
-  return step * magnitude
-}
-
 const tickValues = computed(() => {
   if (props.ticks?.length) return props.ticks.filter(t => Number.isFinite(t))
-  const span = domainEnd.value
-  const step = niceStep(span, compact.value ? 5 : 8)
-  const out: number[] = []
-  for (let v = 0; v <= span + step * 1e-6; v += step) {
-    out.push(Number(v.toFixed(10)))
-  }
-  return out
+  return buildTicks(0, domainEnd.value, compact.value ? 5 : 8)
 })
 
 const formatTime = computed(() => props.formatTime ?? ((v: number) => String(Number(v.toFixed(2)))))
@@ -224,7 +188,7 @@ const rows = computed<RowLayout[]>(() => {
 </script>
 
 <template>
-  <div ref="host" class="relative w-full select-none">
+  <div :ref="setHost" class="relative w-full select-none">
     <svg
       :width="width"
       :height="height"

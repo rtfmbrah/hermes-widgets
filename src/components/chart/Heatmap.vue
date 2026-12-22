@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { formatNumber } from '@/lib/format'
+import { useElementWidth } from '@/composables/useElementWidth'
+import { clampTooltipLeft, estimateTooltipWidth, tooltipBoxHeight } from '@/lib/chart/tooltip'
 import type { HeatmapCell } from './heatmap'
+import SvgChartTooltip from './SvgChartTooltip.vue'
 
 const props = withDefaults(defineProps<{
   cells: HeatmapCell[]
@@ -29,31 +32,8 @@ const props = withDefaults(defineProps<{
   label: 'Heatmap',
 })
 
-const host = ref<HTMLDivElement | null>(null)
+const { setHost, width } = useElementWidth({ initialWidth: 600, minWidth: 220 })
 const svg = ref<SVGSVGElement | null>(null)
-const width = ref(600)
-let observer: ResizeObserver | null = null
-
-onMounted(() => {
-  measure()
-  const el = host.value
-  if (!el) return
-  observer = new ResizeObserver(measure)
-  observer.observe(el)
-  window.addEventListener('resize', measure)
-})
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  window.removeEventListener('resize', measure)
-})
-
-function measure() {
-  const el = host.value
-  if (!el) return
-  const w = el.clientWidth
-  if (w) width.value = Math.max(220, Math.round(w))
-}
 
 const compact = computed(() => width.value < 480)
 const rowFont = computed(() => compact.value ? 9.5 : 10.5)
@@ -154,11 +134,11 @@ const tooltip = computed(() => {
     text: `${fmtValue.value(cell.value)}${props.unit ? ` ${props.unit}` : ''}`,
     bold: !cell.label,
   })
-  const boxW = Math.min(svgW.value - 8, Math.max(86, Math.max(...lines.map(l => l.text.length * (l.bold ? 6.2 : 5.8))) + 18))
-  const boxH = 12 + lines.length * 13
+  const boxW = estimateTooltipWidth(lines, { min: 86, max: svgW.value - 8, boldChar: 6.2 })
+  const boxH = tooltipBoxHeight(lines.length)
   let left = item.x + item.size + 8
   if (left + boxW > svgW.value - 4) left = item.x - 8 - boxW
-  left = Math.min(Math.max(4, left), Math.max(4, svgW.value - boxW - 4))
+  left = clampTooltipLeft(left, boxW, svgW.value)
   let top = item.y - 4
   if (top + boxH > svgH.value - 2) top = svgH.value - boxH - 2
   top = Math.min(Math.max(2, top), Math.max(2, svgH.value - boxH - 2))
@@ -195,7 +175,7 @@ function onPointerMove(event: PointerEvent) {
 </script>
 
 <template>
-  <div ref="host" class="relative w-full select-none">
+  <div :ref="setHost" class="relative w-full select-none">
     <svg
       ref="svg"
       :width="svgW"
@@ -279,26 +259,14 @@ function onPointerMove(event: PointerEvent) {
         />
       </template>
 
-      <g v-if="tooltip" :transform="`translate(${tooltip.left} ${tooltip.top})`" pointer-events="none">
-        <rect
-          :width="tooltip.boxW"
-          :height="tooltip.boxH"
-          rx="6"
-          fill="var(--h-panel)"
-          stroke="var(--h-bd)"
-        />
-        <text
-          v-for="(line, i) in tooltip.lines"
-          :key="`t${i}`"
-          x="9"
-          :y="13 + i * 13"
-          :fill="line.muted ? 'var(--h-mut)' : 'var(--h-fg)'"
-          font-size="10"
-          :font-weight="line.bold ? 600 : 400"
-        >
-          {{ line.text }}
-        </text>
-      </g>
+      <SvgChartTooltip
+        v-if="tooltip"
+        :x="tooltip.left"
+        :y="tooltip.top"
+        :width="tooltip.boxW"
+        :height="tooltip.boxH"
+        :lines="tooltip.lines"
+      />
     </svg>
 
     <div v-if="showLegend" class="mt-1.5 flex items-center justify-center gap-1.5 text-[10.5px] text-muted-foreground">
