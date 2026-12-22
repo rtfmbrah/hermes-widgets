@@ -47,6 +47,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Node-link graph (BFS/DFS/Dijkstra, weighted routes) | `src/components/diagram/NodeGraph.vue`, `graph.ts` |
 | Finite-state machine (states, events, self-loops) | `src/components/diagram/StateMachine.vue`, `statemachine.ts` |
 | CPU pipeline timing (IF/ID/EX/MEM/WB, stalls, bubbles) | `src/components/diagram/PipelineDiagram.vue`, `pipeline.ts` |
+| Memory layout (stack/heap/data/text bands) | `src/components/diagram/MemoryMap.vue`, `memory.ts` |
 | Math templates: formula, derivation, 2×2 matrix, vector field, 3D surface, Taylor approx | `src/components/math/Formula.vue`, `src/components/math/Derivation.vue`, `src/components/math/MatrixTransform.vue`, `src/components/math/VectorField.vue`, `src/components/math/SurfacePlot.vue`, `src/components/math/TaylorApprox.vue` |
 | Trimmed KaTeX CSS (woff2 only) + refresh script | `src/assets/katex.css`, `scripts/trim-katex-css.mjs` |
 | Function plot widget (editable LaTeX/plain math) | `src/widgets/FunctionPlot.vue` + `src/lib/math/expression.ts` |
@@ -63,7 +64,7 @@ Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`ht
 | Showcase shell and layout | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
 | Single-file export script | `scripts/export-widget.mjs` |
 
-Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `DijkstraDemo`, `StateMachineDemo`, `PipelineDemo`, `GanttDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
+Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `DijkstraDemo`, `StateMachineDemo`, `PipelineDemo`, `MemoryDemo`, `GanttDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
 
 ## Build a new widget
 
@@ -82,6 +83,7 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathD
 - **`Sparkline` / `KpiCard`** — responsive mini trend line (`points`, `color`, `height`, `area`, `smooth`, `showLast`, `strokeWidth`, `label`) and metric card wrapper (`label`, `value`, `unit`, `delta`, `deltaTone`, `hint`, `color`, slot). Demo: `SparklineDemo.vue` (CPU/memory/latency cards, slug `sparkline-demo`).
 - **`Heatmap`** — responsive SVG matrix heatmap: `cells` (`HeatmapCell`), `rowLabels`, `colLabels`, `min`/`max`, `showValues`, `showLegend`, `unit`, `color`, `maxCellSize`, `cellGap`, `formatValue`, `label`. Single-hue ramp, hover tooltip, HTML legend. Demo: `HeatmapDemo.vue` (weekly CPU load, slug `heatmap-demo`).
 - **`ScatterPlot`** — responsive SVG scatter: `points` (`x`, `y`, `label?`, `group?`, `size?`, `color?`), `groups`, domains, `xLabel`/`yLabel`, `height`, `showLegend`, `trendline`, `hover`, `label`. Group palette, least-squares fit, nearest-point tooltip, auto domains/ticks. Demo: `ScatterDemo.vue` (kerb weight vs. fuel consumption, slug `scatter-demo`).
+- **`MemoryMap`** — responsive schematic memory layout: `segments` with `label`, optional `address`, `detail`, `color`, `weight`, `kind: 'free'`, `growth: 'up' | 'down'`; `height`, `label`; top is high addresses, weighted heights, dashed free band, growth arrows, auto-hiding detail/address on narrow bands. Demo: `MemoryDemo.vue` (32-bit process layout, slug `memory-demo`, ~337 px desktop / ~369 px mobile).
 - **`PipelineDiagram`** — responsive SVG pipeline space-time grid: `stages`, `rows` with cells (`cycle`, `stage`, state `normal`/`stall`/`bubble`/`flush`), `cycles`, `highlightCycle`, `showLegend`, `label`; hatched dashed amber stall cells with held stage label; compact below 480 px. Demo: `PipelineDemo.vue` (five-stage pipeline with one load-use stall, slug `pipeline-demo`, ~300 px desktop / ~316 px mobile).
 - **`StateMachine`** — responsive SVG finite-state machine: state pills, event-labelled transitions, curved self-loops, initial dot/arrow, optional accepting double border; `states`, `transitions`, `current`, `stateStates`, `transitionStates`, `layout` (`auto`/`circle`/`manual`), `height`, `label`. Demo: `StateMachineDemo.vue` (door lock controller, 6 StepStage steps, slug `state-machine-demo`).
 - **`NodeGraph`** — responsive SVG node-link graph with deterministic force/circle/manual layout: `nodes`, `edges`, `directed`, `nodeStates`, `edgeStates`, `nodeBadges`, `layout`, `mirror`, `height`, `label`. Node badges are drawn inside circles under the label; edges support arrows, weight labels, active/chosen/rejected/dimmed states. Demo: `DijkstraDemo.vue` (seven-node Dijkstra in 8 StepStage steps, slug `dijkstra-demo`).

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { widgets } from '@/widgets/registry'
+import { widgetGroupOrder, widgets } from '@/widgets/registry'
+import type { WidgetGroup } from '@/widgets/registry'
 
 type Theme = 'light' | 'dark'
 type FrameWidth = '960' | '360'
@@ -20,6 +21,27 @@ watch([theme, width, activeSlug], () => {
 })
 
 const active = computed(() => widgets.find(w => w.slug === activeSlug.value) ?? widgets[0]!)
+
+const groups = computed(() => widgetGroupOrder.map(group => ({
+  group,
+  items: widgets.filter(widget => widget.group === group),
+})).filter(group => group.items.length > 0))
+
+const openGroups = ref<Record<string, boolean>>({})
+for (const group of widgetGroupOrder) {
+  openGroups.value[group] = group === active.value.group
+}
+
+const scrollRef = ref<HTMLDivElement | null>(null)
+
+watch(activeSlug, () => {
+  openGroups.value[active.value.group] = true
+  scrollRef.value?.scrollTo({ top: 0 })
+})
+
+function toggleGroup(group: WidgetGroup) {
+  openGroups.value[group] = !openGroups.value[group]
+}
 
 const palettes = {
   light: {
@@ -66,11 +88,11 @@ function setWidth(value: unknown) {
 
 <template>
   <div
-    class="hw-scope grid min-h-screen grid-cols-1 font-sans md:grid-cols-[232px_1fr]"
+    class="hw-scope grid h-dvh min-h-0 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden font-sans md:grid-cols-[252px_minmax(0,1fr)] md:grid-rows-1"
     :style="shellStyle"
   >
-    <aside class="flex flex-col gap-1 border-b border-border p-3 md:border-b-0 md:border-r">
-      <div class="px-2 pt-1 pb-3">
+    <aside class="flex max-h-[46dvh] min-h-0 flex-col overflow-hidden border-b border-border md:max-h-none md:border-r md:border-b-0">
+      <div class="shrink-0 px-4 pt-4 pb-2">
         <div class="text-sm font-semibold">
           Widget Workshop
         </div>
@@ -79,25 +101,56 @@ function setWidth(value: unknown) {
         </div>
       </div>
 
-      <button
-        v-for="w in widgets"
-        :key="w.slug"
-        type="button"
-        class="flex w-full flex-col items-start gap-0.5 rounded-lg px-2 py-2 text-left transition-colors"
-        :class="w.slug === activeSlug ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'"
-        @click="activeSlug = w.slug"
-      >
-        <span class="text-[12.5px] font-medium">{{ w.title }}</span>
-        <span class="text-[11px]">{{ w.slug }}</span>
-      </button>
+      <nav class="showcase-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label="Widget groups">
+        <div v-for="group in groups" :key="group.group" class="mb-1">
+          <button
+            type="button"
+            class="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[10.5px] font-semibold tracking-[0.07em] text-muted-foreground uppercase transition-colors hover:bg-secondary/60 hover:text-foreground"
+            :aria-expanded="openGroups[group.group]"
+            @click="toggleGroup(group.group)"
+          >
+            <span class="truncate">{{ group.group }}</span>
+            <span class="flex shrink-0 items-center gap-1.5">
+              <span class="text-[10px] font-medium tracking-normal normal-case opacity-60">{{ group.items.length }}</span>
+              <svg
+                viewBox="0 0 16 16"
+                class="h-3.5 w-3.5 transition-transform duration-150"
+                :class="openGroups[group.group] ? 'rotate-90' : ''"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M6 3.5 10.5 8 6 12.5" />
+              </svg>
+            </span>
+          </button>
 
-      <div class="mt-auto px-2 pt-3 text-[11px] text-muted-foreground">
+          <div v-show="openGroups[group.group]" class="mt-0.5 ml-1.5 space-y-0.5 border-l border-border pl-1.5">
+            <button
+              v-for="w in group.items"
+              :key="w.slug"
+              type="button"
+              class="flex w-full flex-col items-start gap-0.5 rounded-lg px-2 py-1.5 text-left transition-colors"
+              :class="w.slug === activeSlug ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'"
+              @click="activeSlug = w.slug"
+            >
+              <span class="text-[12.5px] font-medium leading-tight">{{ w.title }}</span>
+              <span class="text-[10.5px] leading-tight opacity-75">{{ w.slug }}</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <div class="shrink-0 border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
         Changes in src/widgets/ appear immediately.
       </div>
     </aside>
 
-    <main class="flex min-w-0 flex-col">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+    <main class="flex min-h-0 min-w-0 flex-col overflow-hidden">
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div class="min-w-0">
           <div class="truncate text-sm font-semibold">
             {{ active.title }}
@@ -142,19 +195,21 @@ function setWidth(value: unknown) {
         </div>
       </div>
 
-      <div class="flex flex-1 justify-center p-4">
-        <div
-          class="w-full transition-[max-width] duration-200 ease-out"
-          :style="{ maxWidth: `${width}px` }"
-        >
+      <div ref="scrollRef" class="showcase-scroll min-h-0 flex-1 overflow-y-auto">
+        <div class="flex justify-center p-4">
           <div
-            class="rounded-xl border border-dashed border-border p-2"
-            :style="{ background: palette.frameBg }"
+            class="w-full transition-[max-width] duration-200 ease-out"
+            :style="{ maxWidth: `${width}px` }"
           >
-            <component :is="active.component" :key="active.slug" class="panel-swap" />
-          </div>
-          <div class="mt-2 px-1 text-[11px] text-muted-foreground">
-            Export: <code>pnpm export</code> → dist/widgets/{{ active.slug }}.html
+            <div
+              class="rounded-xl border border-dashed border-border p-2"
+              :style="{ background: palette.frameBg }"
+            >
+              <component :is="active.component" :key="active.slug" class="panel-swap" />
+            </div>
+            <div class="mt-2 px-1 text-[11px] text-muted-foreground">
+              Export: <code>pnpm export</code> → dist/widgets/{{ active.slug }}.html
+            </div>
           </div>
         </div>
       </div>

@@ -55,6 +55,7 @@ If unsure, give the short text answer and offer the visual as a next step.
 | Categorical comparison, part-to-whole, grouped/stacked bars | `BarChart.vue` | `BarChartDemo.vue`; categories + series, grouped or stacked, hover tooltip |
 | Request/response flow, service calls, protocol between actors | `SequenceDiagram.vue` | `SequenceDemo.vue`; actors + typed call/reply messages, auto layout and wrapping |
 | CPU scheduling, Gantt timelines, task lanes, process timelines | `GanttChart.vue` | `GanttDemo.vue`; rows + segments, auto time ticks, markers/cursor |
+| Memory layout, stack vs heap, text/data/BSS segments, address space | `MemoryMap.vue` | `MemoryDemo.vue`; `segments` top=high address, `kind: 'free'`, `growth` arrows |
 | CPU pipelines, hazards, stalls, IF/ID/EX/MEM/WB timing | `PipelineDiagram.vue` | `PipelineDemo.vue`; rows of cells by cycle, `state: 'stall'|'bubble'|'flush'`, `highlightCycle` |
 | State machines, FSM transitions, self-loops, protocol/lifecycle states | `StateMachine.vue` + `StepStage.vue` | `StateMachineDemo.vue`; `current`, `stateStates`, `transitionStates`, state labels and events |
 | Node-link graphs, BFS/DFS/Dijkstra, shortest-path steps | `NodeGraph.vue` + `StepStage.vue` | `DijkstraDemo.vue`; states via `nodeStates`/`edgeStates`, distances via `nodeBadges`, auto force layout (add `mirror` for left-to-right flow) |
