@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import * as THREE from 'three'
 import ThreeScene from '@/components/three/ThreeScene.vue'
 import SceneHint from '@/components/three/SceneHint.vue'
@@ -38,6 +38,8 @@ const selectedId = ref<string | null>(null)
 const viewportEl = ref<HTMLDivElement | null>(null)
 const hoverPos = ref({ x: 0, y: 0 })
 const hoverBounds = ref({ width: 0, height: 0 })
+const tooltipEl = ref<HTMLDivElement | null>(null)
+const tooltipSize = ref({ width: 0, height: 0 })
 
 let group: THREE.Group | null = null
 let atomMeshes: THREE.Mesh[] = []
@@ -64,29 +66,85 @@ const hoveredInfo = computed(() => {
   return atom ? getElement(atom.element) : null
 })
 
-const hoverDetails = computed(() => {
+const hoverSubline = computed(() => {
   const atom = hoveredAtom.value
   const info = hoveredInfo.value
   if (!atom || !info) return ''
   const bonds = props.molecule.bonds.filter(bond => bond.a === atom.id || bond.b === atom.id).length
-  const parts = [info.symbol]
-  if (atom.charge) parts.push(`charge ${atom.charge > 0 ? '+' : ''}${atom.charge}`)
-  parts.push(`${bonds} ${bonds === 1 ? 'bond' : 'bonds'}`)
-  return parts.join(' · ')
+  return `${info.symbol} · ${bonds} ${bonds === 1 ? 'bond' : 'bonds'}`
 })
+
+const chargeLabel = computed(() => {
+  const charge = hoveredAtom.value?.charge
+  if (!charge) return ''
+  return charge > 0 ? `+${charge}` : `${charge}`
+})
+
+const hoverStats = computed(() => {
+  const atom = hoveredAtom.value
+  const info = hoveredInfo.value
+  if (!atom || !info) return null
+  const hasAtomic = info.atomicNumber > 0
+  const charge = atom.charge ?? 0
+  return {
+    mass: hasAtomic ? `${Number(info.atomicMass.toFixed(3))} u` : '—',
+    protons: hasAtomic ? String(info.atomicNumber) : '—',
+    neutrons: hasAtomic ? String(Math.round(info.atomicMass) - info.atomicNumber) : '—',
+    electrons: hasAtomic ? String(info.atomicNumber - charge) : '—',
+    electronegativity: info.electronegativity !== undefined ? info.electronegativity.toFixed(2) : '—',
+    vdwRadius: `${info.spaceRadius.toFixed(2)} Å`,
+  }
+})
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), Math.max(min, max))
+}
 
 const tooltipStyle = computed(() => {
   if (!hoveredAtom.value) return {}
   const { x, y } = hoverPos.value
   const { width, height } = hoverBounds.value
-  const flipX = x > Math.max(0, width - 204)
-  const flipY = y > Math.max(0, height - 72)
-  const tx = flipX ? 'calc(-100% - 12px)' : '12px'
-  const ty = flipY ? 'calc(-100% - 12px)' : '12px'
+  const w = tooltipSize.value.width || 210
+  const h = tooltipSize.value.height || 120
+  const gap = 12
+  const pad = 8
+  const centeredLeft = x - w / 2
+  const sideTop = y - h / 2
+  const fits = (left: number, top: number) =>
+    left >= pad && left + w <= width - pad && top >= pad && top + h <= height - pad
+  let left = x + gap
+  let top = sideTop
+  if (fits(x + gap, sideTop)) {
+    left = x + gap
+  } else if (fits(x - gap - w, sideTop)) {
+    left = x - gap - w
+  } else if (fits(centeredLeft, y + gap)) {
+    left = centeredLeft
+    top = y + gap
+  } else if (fits(centeredLeft, y - gap - h)) {
+    left = centeredLeft
+    top = y - gap - h
+  } else {
+    left = clamp(x + gap, pad, width - pad - w)
+    top = clamp(sideTop, pad, height - pad - h)
+  }
   return {
-    left: `${x}px`,
-    top: `${y}px`,
-    transform: `translate(${tx}, ${ty})`,
+    left: `${Math.round(left)}px`,
+    top: `${Math.round(top)}px`,
+  }
+})
+
+watch(hoveredAtom, async (atom) => {
+  if (!atom) {
+    tooltipSize.value = { width: 0, height: 0 }
+    return
+  }
+  await nextTick()
+  if (tooltipEl.value) {
+    tooltipSize.value = {
+      width: tooltipEl.value.offsetWidth,
+      height: tooltipEl.value.offsetHeight,
+    }
   }
 })
 
@@ -413,22 +471,69 @@ onBeforeUnmount(() => {
     </ThreeScene>
 
     <div
-      v-if="showTooltip && hoveredAtom && hoveredInfo"
-      class="pointer-events-none absolute top-0 left-0 z-10 w-max max-w-[210px] rounded-md border border-border bg-card/95 px-2.5 py-1.5 text-left backdrop-blur-[2px]"
+      v-if="showTooltip && hoveredAtom && hoveredInfo && hoverStats"
+      ref="tooltipEl"
+      class="pointer-events-none absolute top-0 left-0 z-10 w-max min-w-[190px] max-w-[240px] rounded-md border border-border bg-card/95 px-2.5 py-1.5 text-left backdrop-blur-[2px]"
       :style="tooltipStyle"
       aria-hidden="true"
     >
-      <slot name="atom-card" :atom="hoveredAtom" :element="hoveredInfo">
+      <slot name="atom-card" :atom="hoveredAtom" :element="hoveredInfo" :stats="hoverStats">
         <div class="flex items-center gap-2">
           <span
             class="size-2.5 shrink-0 rounded-full"
             :style="{ backgroundColor: hoveredAtom.color ?? hoveredInfo.color }"
           />
           <span class="text-[11.5px] font-medium text-foreground">{{ hoveredInfo.name }}</span>
-          <span class="ml-auto pl-2 font-mono text-[10.5px] text-muted-foreground">{{ hoveredAtom.label ?? hoveredAtom.id }}</span>
+          <span class="ml-auto flex items-center gap-1.5">
+            <span
+              v-if="hoveredAtom.charge"
+              class="rounded border border-border px-1 font-mono text-[10px] leading-4 text-muted-foreground"
+            >
+              {{ chargeLabel }}
+            </span>
+            <span class="font-mono text-[10.5px] text-muted-foreground">{{ hoveredAtom.label ?? hoveredAtom.id }}</span>
+          </span>
         </div>
-        <div class="mt-0.5 text-[10.5px] text-muted-foreground tabular-nums">
-          {{ hoverDetails }}
+        <div class="mt-0.5 text-[10.5px] text-muted-foreground">
+          {{ hoverSubline }}
+        </div>
+        <div class="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-2">
+          <div>
+            <div class="text-[9.5px] text-muted-foreground">
+              Mass
+            </div>
+            <div class="font-mono text-[11px] tabular-nums text-foreground">
+              {{ hoverStats.mass }}
+            </div>
+          </div>
+          <div>
+            <div class="text-[9.5px] text-muted-foreground">
+              Protons
+            </div>
+            <div class="font-mono text-[11px] tabular-nums text-foreground">
+              {{ hoverStats.protons }}
+            </div>
+          </div>
+          <div>
+            <div class="text-[9.5px] text-muted-foreground">
+              Neutrons
+            </div>
+            <div class="font-mono text-[11px] tabular-nums text-foreground">
+              {{ hoverStats.neutrons }}
+            </div>
+          </div>
+          <div>
+            <div class="text-[9.5px] text-muted-foreground">
+              Electrons
+            </div>
+            <div class="font-mono text-[11px] tabular-nums text-foreground">
+              {{ hoverStats.electrons }}
+            </div>
+          </div>
+        </div>
+        <div class="mt-2 flex items-center justify-between gap-4 border-t border-border pt-1.5 text-[10px] text-muted-foreground tabular-nums">
+          <span>Electronegativity {{ hoverStats.electronegativity }}</span>
+          <span class="font-mono">vdW {{ hoverStats.vdwRadius }}</span>
         </div>
       </slot>
     </div>

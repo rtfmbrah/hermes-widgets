@@ -28,6 +28,9 @@ export interface Molecule {
 export interface ElementInfo {
   symbol: string
   name: string
+  atomicNumber: number
+  atomicMass: number
+  electronegativity?: number
   color: string
   ballRadius: number
   spaceRadius: number
