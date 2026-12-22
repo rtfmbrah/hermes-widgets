@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import FunctionPlot from './FunctionPlot.vue'
+import FunctionPlot from '@/components/chart/FunctionPlot.vue'
 import ThreePlayground from './ThreePlayground.vue'
 </script>
 

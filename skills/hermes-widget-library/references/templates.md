@@ -137,7 +137,7 @@ Props: `f` (required, `(x, y) => number`), `xDomain` / `yDomain` (`[-3, 3]`), `r
 
 Props: `f` (required), `terms` (required, array of `(t) => number` where `t = x - center`), `count` (`1`; number of active terms from the start), `center` (`0`), `xDomain` (`[-6, 6]`), `yDomain` (`[-2.2, 2.2]`), `height` (`200`), `samples` (`420`), `targetName` (`f(x)`), `approxName` (`partial sum`), `showLegend` (`true`). Renders `LinePlot` with the target dashed muted and the partial sum solid accent; polynomial values are clamped two y-spans outside the domain so clipped divergence stays clean. `LinePlot`'s legend now draws dashed swatches for dashed series. Demo: `src/widgets/TaylorDemo.vue` (sin x, 1–9 terms, degree labels `P₅(x)` via Unicode subscripts, Terms slider; ~316 px desktop, ~346 px mobile; export ~800 kB).
 
-## FunctionPlot (`src/widgets/FunctionPlot.vue`)
+## FunctionPlot (`src/components/chart/FunctionPlot.vue`)
 
 Props: `curves?: Array<{ expr: string; color?: string; name?: string }>`, `xMin?: string`, `xMax?: string`, `editable?: boolean` (default `true`), `showHeader?: boolean` (default `true`), `height?: number` (default `178`). Each valid curve shows a live KaTeX preview under its input (displaystyle, `previewTex` turns bare function names such as `sin(x)` into `\operatorname{sin}` and `pi`/`tau` into commands); `LinePlot`'s built-in legend is disabled and replaced by a rendered KaTeX legend with matching color dots. Desktop height with the default two curves is ~440 px, mobile ~473 px.
 
@@ -151,11 +151,19 @@ Props: `curves?: Array<{ expr: string; color?: string; name?: string }>`, `xMin?
 />
 ```
 
-`src/lib/math/expression.ts` exposes `compileExpression(raw)` and `latexToPlain(raw)`. Supported syntax includes `\sin`, `\cos`, `\ln`, `\sqrt{}`, `\frac{}{}`, powers, `\pi`, `e`, `si(x)` / `\mathrm{Si}(x)`, and definite/indefinite integrals such as `\int_{a}^{b} f(t)\,dt` (variable upper bound allowed). Errors are returned in English and should stay English. Sampling count and the y-view quantile trimming live at the top of `FunctionPlot.vue`; the color palette is `palette` in that file.
+`src/widgets/FunctionPlot.vue` is the thin export wrapper. `src/lib/math/expression.ts` exposes `compileExpression(raw)` and `latexToPlain(raw)`. Supported syntax includes `\sin`, `\cos`, `\ln`, `\sqrt{}`, `\frac{}{}`, powers, `\pi`, `e`, `si(x)` / `\mathrm{Si}(x)`, and definite/indefinite integrals such as `\int_{a}^{b} f(t)\,dt` (variable upper bound allowed). Errors are returned in English and should stay English. Sampling count and the y-view quantile trimming live at the top of `FunctionPlot.vue`; the color palette is `palette` in that file.
 
-## CompoundInterest (`src/widgets/CompoundInterest.vue`)
+## CompoundInterest (`src/components/calc/CompoundInterest.vue`)
 
-No props; self-contained example of the calculator pattern: reactive numeric inputs + `SliderField` rows in a `fields` array, computed series passed to `LinePlot`, `formatEuro`/`formatNumber` formatting. Copy its field array and computed series to build another what-if calculator. Change labels, slider ranges and defaults in `fields`.
+No props; self-contained example of the calculator pattern: reactive numeric inputs + `SliderField` rows in a `fields` array, computed series passed to `LinePlot`, `formatEuro`/`formatNumber` formatting. Copy its field array and computed series to build another what-if calculator. Change labels, slider ranges and defaults in `fields`. `src/widgets/CompoundInterest.vue` is only the export wrapper.
+
+## PortsAdaptersDiagram (`src/components/diagram/PortsAdaptersDiagram.vue`)
+
+Props: `title` (`'Hexagonal: Ports & Adapters'`), `lead`, `showHeader` (`true`), `drivingLabel` (`'Driving adapters — call inward'`), `drivenLabel` (`'Driven adapters — called by the core'`), `drivingAdapters` / `drivenAdapters` (arrays of `{ name, flow }`), `inboundPort` (`'Inbound Port'`), `inboundHint` (`'Use-case interface'`), `coreTitle` (`'Application Core'`), `coreDetails` (`string[]`, default `['Domain logic', '& use cases']`), `outboundPort` (`'Outbound Port'`), `outboundHint` (`'Repository interface'`), `summary` (`'The core imports nothing from outside:'`), `detail` (explanatory sentence in muted text). Renders the three-column hexagon diagram and stacks into a vertical flow below the 620 px container breakpoint. The component does not include the outer `<div class="hw-scope hw-widget">`; wrap it when standalone (see `HexPortsDiagram.vue`) or embed it with `showHeader=false` inside an existing widget. Uses CSS clip-path hexagon and the shared `--h-*` tokens, so keep it inside `.hw-scope`.
+
+## DeploymentComparison (`src/components/diagram/DeploymentComparison.vue`)
+
+Props: `title` (`'Modular → Microservice: only the adapter changes'`), `lead`, `showHeader` (`true`), `modes` (default modular-monolith vs. microservices; each `{ value, label, frame, links: string[], note, dashed? }`), `modules` (`{ name, primary, secondary }[]`, default Orders/Inventory/Payment), `footnote`. Renders a `SegmentedControl` bound to the active mode; `frame`, `links` and `note` swap with a keyed fade, and `dashed: true` switches the frame border. The grid uses `--deploy-columns` computed from the module count: 3 modules become `1.15fr 84px 1fr 84px 1fr` above a 680 px container, while smaller widths stack modules and connectors vertically. Wrap in `hw-scope hw-widget` for standalone use (`ModularDeployment.vue`) or reuse it inside a larger widget with `showHeader=false`. Link labels should match `modules.length - 1`; missing entries render empty.
 
 ## Controls (`src/components/controls/`)
 
@@ -224,7 +232,7 @@ Props: `viewBox` (default `'0 0 520 200'`), `label` (aria-label). Slot SVG conte
 - `.sg-box` (card fill/stroke), `.sg-panel`, `.sg-line`, `.sg-acc` (accent stroke), `.sg-acc-fill`, `.sg-mut`, `.sg-mut-fill`, `.sg-dashed`, `.sg-dotted`
 - `.sg-text`, `.sg-text-mut`, `.sg-text-xs`, `.sg-mono`
 
-Keep `preserveAspectRatio="xMidYMid meet"` and give labels enough space at narrow widths. For a full widget example see `SvgSketch.vue`, `HexPortsDiagram.vue`, `ModularDeployment.vue`.
+Keep `preserveAspectRatio="xMidYMid meet"` and give labels enough space at narrow widths. For a full widget example see `SvgSketch.vue`; for architecture diagrams use `PortsAdaptersDiagram.vue` and `DeploymentComparison.vue` from `src/components/diagram/`.
 
 ## MoleculeViewer (`src/components/chemistry/MoleculeViewer.vue`)
 

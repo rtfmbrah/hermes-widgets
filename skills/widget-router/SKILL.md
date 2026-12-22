@@ -45,9 +45,9 @@ If unsure, give the short text answer and offer the visual as a next step.
 
 | Request looks like | Best fit | Start from / why |
 |---|---|---|
-| Ports and adapters, layers, modules, deployment comparison | `HexPortsDiagram.vue` or `ModularDeployment.vue` | Existing diagrams using `SvgStage.vue`; copy structure for a new architecture |
+| Ports and adapters, layers, modules, deployment comparison | `PortsAdaptersDiagram.vue` or `DeploymentComparison.vue` | `src/components/diagram/`; pass props for labels, adapters, modules and modes instead of copying markup |
 | Free-form diagram, control loop, state machine, sketch with boxes/arrows/labels | `SvgStage.vue` | `SvgSketch.vue`; responsive SVG slot with `sg-*` classes |
-| Function plot, LaTeX input, integral/derivative, parameterized curve | `FunctionPlot.vue` | `LinePlot.vue` + `expression.ts`; editable by default, bake values in for an embed |
+| Function plot, LaTeX input, integral/derivative, parameterized curve | `FunctionPlot.vue` | `src/components/chart/FunctionPlot.vue` + `LinePlot.vue` + `expression.ts`; editable by default, bake values in for an embed |
 | KPI tiles, metric cards, small trend lines | `KpiCard.vue` + `Sparkline.vue` | `SparklineDemo.vue`; delta tone good/bad/neutral, slot takes the sparkline; grid via container queries |
 | Heatmaps, weekday/hour grids, intensity matrices | `Heatmap.vue` | `HeatmapDemo.vue`; row/col labels, auto grid from cells, hover tooltip; types in `heatmap.ts` |
 | Scatter plots, correlation, grouped point clouds | `ScatterPlot.vue` | `ScatterDemo.vue`; supply points and optional groups; `trendline` adds the least-squares fit |
@@ -65,14 +65,14 @@ If unsure, give the short text answer and offer the visual as a next step.
 | Vector fields, phase portraits, ODE/dynamical systems, stability intuition | `VectorField.vue` | `VectorFieldDemo.vue`; supply `dx`/`dy` callbacks, initial seeds, optional click-to-add trajectories |
 | Multivariable functions, 3D surfaces, extrema/saddle intuition | `SurfacePlot.vue` | `SurfaceDemo.vue`; pass `f(x, y)`, optional height exaggeration and wireframe toggle; free orbit camera |
 | Taylor/Maclaurin series, polynomial approximation, convergence | `TaylorApprox.vue` | `TaylorDemo.vue`; supply target `f` and term functions; controlled `count` drives the slider |
-| Compound interest, growth, rates and contributions | `CompoundInterest.vue` | Editable inputs + `LinePlot`; adapt for similar what-if calculators |
+| Compound interest, growth, rates and contributions | `CompoundInterest.vue` | `src/components/calc/CompoundInterest.vue`; editable `SliderField` inputs + `LinePlot`, copy and adapt for similar what-if calculators |
 | Atoms, bonds, molecules, chemical structures in 3D | `MoleculeViewer.vue` | `MoleculeDemo.vue`; supply `Molecule` with `atoms` (`id`, `element`, `position`), `bonds` (`a`, `b`, `order`), and optional `formula`; CPK colors/radii in `elements.ts` |
 | 3D object/model viewer, free inspect, rotate and zoom | `ThreePlayground.vue` or `ThreeScene.vue` with `controls="orbit"` | Default free OrbitControls; no `rotate-limit` |
 | Flashcards, quiz cards, reveal-answer study decks | `Flashcards.vue` | `FlashcardsDemo.vue`; cards with front/back/hint/tag, prev/next, progress |
 | Step-by-step "how X works" with ordered phases, ideally 3D | `StepStage.vue` + `ThreeScene.vue` | Copy `ExplainerDemo.vue` or `HandshakeDemo.vue`; limited orbit, full-width timeline |
 | Ordered explanation that is clear in 2.5D/SVG without WebGL | `StepStage.vue` + inline SVG/CSS | Same timeline/controls, lighter scene; finish animations with keyed CSS |
 | Fixed showcase of a template without inputs | `EmbedDemos.vue` pattern | Set `editable=false`, `showControls=false`, `showHeader=false` and pass fixed props |
-| Numeric what-if with a few knobs and a chart | shadcn-vue inputs + `LinePlot.vue` | Follow `CompoundInterest.vue` structure |
+| Numeric what-if with a few knobs and a chart | shadcn-vue inputs + `LinePlot.vue` | Follow `src/components/calc/CompoundInterest.vue` structure |
 | Static table, short derivation, one number, yes/no | No widget | Plain text is faster and clearer |
 
 ## Routing rules
@@ -83,7 +83,7 @@ If unsure, give the short text answer and offer the visual as a next step.
 - **Free orbit is the default for 3D viewers.** Pass `rotate-limit`, `pitch-limit`, `zoom-min`, `zoom-max` only to explainer demos; never to `ThreePlayground`/`EmbedDemos`/`MoleculeViewer`.
 - **One idea per widget.** Do not combine a calculator, a diagram and a 3D scene; split or pick the main one.
 - **Size budget.** Chat widgets should stay compact: aim for about ≤ 380 px total height at desktop chat width, no horizontal overflow, and no internal scrollbars. Mobile layouts must work at 360 px.
-- **Prefer an existing demo.** If an existing widget almost matches (function graph, compound interest, handshake, monolith/microservices), reuse or lightly parameterize it before writing a new scene.
+- **Prefer an existing template.** If an existing component almost matches (function graph, compound interest, handshake, ports/adapters, monolith/microservices), pass its props or lightly adapt it before writing a new scene.
 
 ## Handoff
 
