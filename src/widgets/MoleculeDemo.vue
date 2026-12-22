@@ -9,6 +9,7 @@ import type { MoleculeMode } from '@/components/chemistry/types'
 const moleculeName = ref<MoleculeName>('caffeine')
 const mode = ref<MoleculeMode>('ball-stick')
 const autoRotate = ref(false)
+const vdw = ref(false)
 
 const current = computed(() => MOLECULES[moleculeName.value])
 
@@ -18,12 +19,18 @@ function setMolecule(value: unknown) {
 }
 
 function setMode(value: unknown) {
-  if (value === 'ball-stick' || value === 'space-filling')
+  if (value === 'ball-stick' || value === 'space-filling') {
     mode.value = value
+    if (value === 'space-filling') vdw.value = false
+  }
 }
 
 function setAutoRotate(value: boolean) {
   autoRotate.value = value
+}
+
+function setVdw(value: boolean) {
+  vdw.value = value
 }
 </script>
 
@@ -49,6 +56,7 @@ function setAutoRotate(value: boolean) {
         :mode="mode"
         :height="260"
         :auto-rotate="autoRotate"
+        :show-vdw="vdw"
         :label="`${current.name} molecule`"
       />
     </div>
@@ -89,10 +97,26 @@ function setAutoRotate(value: boolean) {
         </ToggleGroupItem>
       </ToggleGroup>
 
-      <label class="ml-auto flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
-        <Switch :model-value="autoRotate" size="sm" aria-label="Spin" @update:model-value="setAutoRotate" />
-        Spin
-      </label>
+      <div class="ml-auto flex items-center gap-4">
+        <label
+          class="flex items-center gap-2 text-[11px] text-muted-foreground"
+          :class="mode === 'space-filling' ? 'cursor-default opacity-50' : 'cursor-pointer'"
+          :title="mode === 'space-filling' ? 'Space filling already uses vdW radii' : 'Van der Waals radii'"
+        >
+          <Switch
+            :model-value="vdw"
+            :disabled="mode === 'space-filling'"
+            size="sm"
+            aria-label="Show van der Waals radii"
+            @update:model-value="setVdw"
+          />
+          vdW
+        </label>
+        <label class="flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
+          <Switch :model-value="autoRotate" size="sm" aria-label="Spin" @update:model-value="setAutoRotate" />
+          Spin
+        </label>
+      </div>
     </div>
   </div>
 </template>

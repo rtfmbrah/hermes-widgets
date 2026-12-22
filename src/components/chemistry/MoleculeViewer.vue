@@ -15,6 +15,7 @@ const props = withDefaults(defineProps<{
   autoRotate?: boolean
   showHint?: boolean
   showTooltip?: boolean
+  showVdw?: boolean
   hint?: string
   label?: string
 }>(), {
@@ -23,6 +24,7 @@ const props = withDefaults(defineProps<{
   autoRotate: false,
   showHint: true,
   showTooltip: true,
+  showVdw: false,
   hint: 'Drag to rotate · Scroll to zoom',
   label: 'Molecule viewer',
 })
@@ -42,9 +44,10 @@ const tooltipEl = ref<HTMLDivElement | null>(null)
 const tooltipSize = ref({ width: 0, height: 0 })
 
 let group: THREE.Group | null = null
+let vdwGroup: THREE.Group | null = null
 let atomMeshes: THREE.Mesh[] = []
 let boundsRadius = 1
-let localAtoms: Array<{ offset: THREE.Vector3, radius: number }> = []
+let localAtoms: Array<{ offset: THREE.Vector3, radius: number, shellRadius: number }> = []
 let accent = '#5b7cfa'
 let resizeObserver: ResizeObserver | null = null
 let userMoved = false
@@ -166,6 +169,7 @@ function clearGroup() {
     })
     group = null
   }
+  vdwGroup = null
   atomMeshes = []
   localAtoms = []
   if (hoveredId.value) {
@@ -222,10 +226,12 @@ function fitCamera(resetDirection: boolean) {
   let extentRight = 0
   let extentUp = 0
   let depth = 0
+  const vdwVisible = props.showVdw && props.mode === 'ball-stick'
   for (const item of localAtoms) {
-    extentRight = Math.max(extentRight, Math.abs(item.offset.dot(right)) + item.radius)
-    extentUp = Math.max(extentUp, Math.abs(item.offset.dot(viewUp)) + item.radius)
-    depth = Math.max(depth, Math.abs(item.offset.dot(direction)) + item.radius)
+    const radius = vdwVisible ? Math.max(item.radius, item.shellRadius) : item.radius
+    extentRight = Math.max(extentRight, Math.abs(item.offset.dot(right)) + radius)
+    extentUp = Math.max(extentUp, Math.abs(item.offset.dot(viewUp)) + radius)
+    depth = Math.max(depth, Math.abs(item.offset.dot(direction)) + radius)
   }
   const distance = Math.max(2.2, Math.max(extentRight / tanH, extentUp / tanV) * 1.06 + depth * 0.5)
 
@@ -269,8 +275,11 @@ function build(resetDirection: boolean) {
   localAtoms = []
   for (const item of info) {
     const offset = new THREE.Vector3(...item.atom.position).sub(center)
-    boundsRadius = Math.max(boundsRadius, offset.length() + item.radius)
-    localAtoms.push({ offset, radius: item.radius })
+    const shellRadius = item.atom.radius !== undefined
+      ? item.atom.radius * (item.element.spaceRadius / item.element.ballRadius)
+      : item.element.spaceRadius
+    boundsRadius = Math.max(boundsRadius, offset.length() + Math.max(item.radius, shellRadius))
+    localAtoms.push({ offset, radius: item.radius, shellRadius })
   }
 
   accent = resolveCssColor(current.element, '--h-acc', '#5b7cfa')
@@ -332,6 +341,31 @@ function build(resetDirection: boolean) {
         }
       }
     }
+  }
+
+  if (props.mode === 'ball-stick') {
+    const shells = new THREE.Group()
+    for (const item of info) {
+      const shellRadius = item.atom.radius !== undefined
+        ? item.atom.radius * (item.element.spaceRadius / item.element.ballRadius)
+        : item.element.spaceRadius
+      const shell = new THREE.Mesh(
+        new THREE.SphereGeometry(shellRadius, 28, 20),
+        new THREE.MeshStandardMaterial({
+          color: item.atom.color ?? item.element.color,
+          transparent: true,
+          opacity: 0.18,
+          roughness: 0.9,
+          metalness: 0,
+          depthWrite: false,
+        }),
+      )
+      shell.position.set(...item.atom.position)
+      shells.add(shell)
+    }
+    shells.visible = props.showVdw
+    nextGroup.add(shells)
+    vdwGroup = shells
   }
 
   group = nextGroup
@@ -436,6 +470,11 @@ watch(() => props.molecule, () => {
 
 watch(() => props.mode, () => {
   build(false)
+})
+
+watch(() => props.showVdw, () => {
+  if (vdwGroup) vdwGroup.visible = props.showVdw && props.mode === 'ball-stick'
+  fitCamera(false)
 })
 
 onBeforeUnmount(() => {
