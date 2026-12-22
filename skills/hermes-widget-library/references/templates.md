@@ -139,7 +139,7 @@ Props: `f` (required), `terms` (required, array of `(t) => number` where `t = x 
 
 ## FunctionPlot (`src/widgets/FunctionPlot.vue`)
 
-Props: `curves?: Array<{ expr: string; color?: string; name?: string }>`, `xMin?: string`, `xMax?: string`, `editable?: boolean` (default `true`), `showHeader?: boolean` (default `true`), `height?: number` (default `210`).
+Props: `curves?: Array<{ expr: string; color?: string; name?: string }>`, `xMin?: string`, `xMax?: string`, `editable?: boolean` (default `true`), `showHeader?: boolean` (default `true`), `height?: number` (default `178`). Each valid curve shows a live KaTeX preview under its input (displaystyle, `previewTex` turns bare function names such as `sin(x)` into `\operatorname{sin}` and `pi`/`tau` into commands); `LinePlot`'s built-in legend is disabled and replaced by a rendered KaTeX legend with matching color dots. Desktop height with the default two curves is ~440 px, mobile ~473 px.
 
 ```vue
 <FunctionPlot
@@ -183,7 +183,7 @@ For free 3D scenes copy `ThreePlayground.vue`'s scene-building in `onReady`; for
 
 ## Flashcards (`src/components/study/Flashcards.vue`, `flashcards.ts`)
 
-Props: `cards` (`Flashcard`: `id`, `front`, `back`, optional `hint`, `tag`), `startIndex` (`0`), `wrap` (`true`), `label`. Interactive deck: narrow centered card (max 335 px) over two fanned, tinted under-cards with shadow; fixed 228 px height with front (tag pill, counter, progress bar, question, hint) and back (question recap, answer) faces. Show/Hide answer triggers a 3D flip (`rotateY`, ~0.5 s). Previous/next slide the old card off the stack (left for next, right for prev) and settle the next card in from the deck; changing cards resets the reveal; wrap is on by default. Demo: `src/widgets/FlashcardsDemo.vue` (four OS cards; 350 px desktop / 364 px mobile; export ~138 kB).
+Props: `cards` (`Flashcard`: `id`, `front`, `back`, optional `hint`, `tag`), `startIndex` (`0`), `wrap` (`true`), `label`. Interactive deck: narrow centered card (max 335 px, 12 px radius) over two fanned neutral under-cards, no glow or box-shadow; fixed 228 px height with front (tag pill, counter, progress bar, question, hint) and back (question recap, answer) faces. Show/Hide answer triggers a 3D flip (`rotateY`, ~0.5 s). Previous/next slide the old card off the stack (left for next, right for prev) and settle the next card in from the deck; changing cards resets the reveal; wrap is on by default. Controls use shadcn-vue outline `Button`s with Lucide icons (`ChevronLeft`, `ChevronRight`, `Eye`, `EyeOff`); demo header is left-aligned like every other widget. Demo: `src/widgets/FlashcardsDemo.vue` (four OS cards; 346 px desktop / 362 px mobile; export ~172 kB).
 
 ## StepStage (`src/components/scrolly/StepStage.vue`)
 

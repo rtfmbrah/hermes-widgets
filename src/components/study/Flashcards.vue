@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { ChevronLeft, ChevronRight, Eye, EyeOff } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
 import type { Flashcard } from './flashcards'
 
 const props = withDefaults(defineProps<{
@@ -71,7 +73,7 @@ function toggle() {
                 <div class="flex min-h-[18px] items-center justify-between gap-2">
                   <span
                     v-if="card.tag"
-                    class="inline-flex items-center rounded-full bg-[color-mix(in_oklab,var(--h-acc)_12%,transparent)] px-2 py-0.5 text-[10px] font-medium text-[color-mix(in_oklab,var(--h-acc)_90%,var(--h-fg))]"
+                    class="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
                   >
                     {{ card.tag }}
                   </span>
@@ -100,7 +102,7 @@ function toggle() {
                 <div class="flex min-h-[18px] items-center justify-between gap-2">
                   <span
                     v-if="card.tag"
-                    class="inline-flex items-center rounded-full bg-[color-mix(in_oklab,var(--h-acc)_14%,transparent)] px-2 py-0.5 text-[10px] font-medium text-[color-mix(in_oklab,var(--h-acc)_90%,var(--h-fg))]"
+                    class="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
                   >
                     {{ card.tag }}
                   </span>
@@ -131,43 +133,35 @@ function toggle() {
     </div>
 
     <div class="fc-controls">
-      <button
-        type="button"
-        class="fc-nav"
+      <Button
+        variant="outline"
+        size="icon"
         aria-label="Previous card"
         :disabled="!canPrev"
         @click="prev"
       >
-        <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M9.5 3.5 5 8l4.5 4.5" />
-        </svg>
-      </button>
+        <ChevronLeft class="h-3.5 w-3.5" />
+      </Button>
 
-      <button
-        type="button"
-        class="fc-toggle"
+      <Button
+        variant="outline"
+        class="h-8 max-w-[180px] flex-1 gap-1.5 px-3 text-[11.5px]"
         :aria-pressed="revealed"
         @click="toggle"
       >
-        <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path v-if="!revealed" d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4S1.5 8 1.5 8Z" />
-          <circle v-if="!revealed" cx="8" cy="8" r="1.8" />
-          <path v-else d="M2 2l12 12M14 2 2 14" />
-        </svg>
+        <component :is="revealed ? EyeOff : Eye" class="h-3.5 w-3.5" />
         {{ revealed ? 'Hide answer' : 'Show answer' }}
-      </button>
+      </Button>
 
-      <button
-        type="button"
-        class="fc-nav"
+      <Button
+        variant="outline"
+        size="icon"
         aria-label="Next card"
         :disabled="!canNext"
         @click="next"
       >
-        <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M6.5 3.5 11 8l-4.5 4.5" />
-        </svg>
-      </button>
+        <ChevronRight class="h-3.5 w-3.5" />
+      </Button>
     </div>
   </div>
 </template>
@@ -190,19 +184,19 @@ function toggle() {
   position: absolute;
   inset: 0;
   border: 1px solid var(--h-bd);
-  border-radius: 16px;
+  border-radius: 12px;
   pointer-events: none;
   transform-origin: 65% 100%;
 }
 
 .fc-under-far {
-  background: color-mix(in oklab, var(--h-acc) 20%, var(--h-panel));
-  opacity: 0.7;
+  background: var(--h-panel);
+  opacity: 0.8;
   transform: translate(7px, 7px) rotate(2.6deg);
 }
 
 .fc-under-near {
-  background: color-mix(in oklab, var(--h-acc) 8%, var(--h-panel));
+  background: var(--h-panel);
   opacity: 0.95;
   transform: translate(3.5px, 3.5px) rotate(1.3deg);
 }
@@ -237,18 +231,15 @@ function toggle() {
   padding: 14px;
   overflow: hidden;
   border: 1px solid var(--h-bd);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--h-panel);
-  box-shadow:
-    0 2px 3px color-mix(in oklab, var(--h-fg) 10%, transparent),
-    0 14px 26px -16px color-mix(in oklab, var(--h-fg) 64%, transparent);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
 
 .fc-back {
-  border-color: color-mix(in oklab, var(--h-acc) 42%, var(--h-bd));
-  background: color-mix(in oklab, var(--h-acc) 7%, var(--h-panel));
+  border-color: color-mix(in oklab, var(--h-acc) 38%, var(--h-bd));
+  background: color-mix(in oklab, var(--h-acc) 5%, var(--h-panel));
   transform: rotateY(180deg);
 }
 
@@ -258,7 +249,7 @@ function toggle() {
   margin-top: 8px;
   overflow: hidden;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--h-fg) 18%, transparent);
+  background: color-mix(in oklab, var(--h-fg) 13%, transparent);
 }
 
 .fc-progress-fill {
@@ -287,45 +278,6 @@ function toggle() {
   gap: 8px;
 }
 
-.fc-nav,
-.fc-toggle {
-  display: inline-flex;
-  height: 36px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--h-bd);
-  border-radius: 999px;
-  background: var(--h-panel);
-  color: var(--h-fg);
-  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
-}
-
-.fc-nav {
-  width: 36px;
-  flex-shrink: 0;
-  color: var(--h-mut);
-}
-
-.fc-nav:hover:not(:disabled),
-.fc-toggle:hover {
-  background: color-mix(in oklab, var(--h-fg) 8%, var(--h-panel));
-  color: var(--h-fg);
-}
-
-.fc-nav:disabled {
-  cursor: not-allowed;
-  opacity: 0.35;
-}
-
-.fc-toggle {
-  flex: 1;
-  max-width: 196px;
-  gap: 6px;
-  padding: 0 14px;
-  font-size: 11.5px;
-  font-weight: 500;
-}
-
 .deck-next-leave-active,
 .deck-prev-leave-active {
   transition: transform 0.2s cubic-bezier(0.4, 0, 0.9, 0.45);
@@ -352,5 +304,16 @@ function toggle() {
 .deck-prev-enter-from {
   opacity: 0;
   transform: translate(-26%, 12px) rotate(-8deg) scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-card-3d,
+  .deck-next-leave-active,
+  .deck-prev-leave-active,
+  .deck-next-enter-active,
+  .deck-prev-enter-active,
+  .fc-progress-fill {
+    transition: none;
+  }
 }
 </style>

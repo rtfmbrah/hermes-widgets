@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { Plus, X } from '@lucide/vue'
 import LinePlot from '@/components/chart/LinePlot.vue'
+import Formula from '@/components/math/Formula.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatNumber } from '@/lib/format'
@@ -27,7 +28,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   editable: true,
   showHeader: true,
-  height: 210,
+  height: 178,
 })
 
 const defaults: Array<{ expr: string, color?: string, name?: string }> = [
@@ -149,6 +150,25 @@ function removeCurve(id: number) {
 }
 
 const formatAxis = (v: number) => formatNumber(v, 2)
+
+const legendEntries = computed(() => curves
+  .map((c, i) => ({ curve: c, i, compiled: compiled.value[i] }))
+  .filter(entry => entry.compiled?.ok && entry.curve.expr.trim())
+  .map(entry => ({
+    id: entry.curve.id,
+    color: entry.curve.color,
+    name: entry.curve.name,
+    expr: entry.curve.expr,
+    index: entry.i,
+  })))
+
+const FUNCTION_NAMES = 'sin|cos|tan|cot|sec|csc|asin|acos|atan|atan2|sinh|cosh|tanh|exp|ln|log|sqrt|abs|floor|ceil|round|min|max|pow|si|mod'
+
+function previewTex(expr: string) {
+  return expr
+    .replace(new RegExp(`(?<!\\\\)\\b(${FUNCTION_NAMES})(?=\\s*\\()`, 'g'), '\\operatorname{$1}')
+    .replace(/(?<!\\)\b(pi|tau)\b/g, '\\$1')
+}
 </script>
 
 <template>
@@ -181,7 +201,14 @@ const formatAxis = (v: number) => formatNumber(v, 2)
             <X />
           </Button>
         </div>
-        <p v-if="compiled[i] && !compiled[i]!.ok" class="mt-1 pl-[70px] text-[10.5px] text-destructive">
+        <div
+          v-if="c.expr.trim() && compiled[i]?.ok"
+          class="mt-1 flex min-h-[20px] min-w-0 items-center overflow-hidden pl-[76px]"
+          aria-hidden="true"
+        >
+          <Formula :tex="`\\displaystyle ${previewTex(c.expr)}`" inline class="text-[13px]" />
+        </div>
+        <p v-if="compiled[i] && !compiled[i]!.ok" class="mt-1 pl-[76px] text-[10.5px] text-destructive">
           {{ compiled[i]!.error }}
         </p>
       </div>
@@ -222,7 +249,20 @@ const formatAxis = (v: number) => formatNumber(v, 2)
         :y-ticks="5"
         :format-x="formatAxis"
         :format-y="formatAxis"
+        :show-legend="false"
       />
+    </div>
+
+    <div v-if="legendEntries.length" class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <span
+        v-for="entry in legendEntries"
+        :key="`legend-${entry.id}`"
+        class="inline-flex min-w-0 items-center gap-1.5"
+      >
+        <span class="inline-block size-2 shrink-0 rounded-full" :style="{ background: entry.color }" />
+        <span v-if="entry.name" class="text-[11px] text-muted-foreground">{{ entry.name }}</span>
+        <Formula v-else :tex="previewTex(entry.expr)" inline class="text-[12px]" />
+      </span>
     </div>
   </div>
 </template>

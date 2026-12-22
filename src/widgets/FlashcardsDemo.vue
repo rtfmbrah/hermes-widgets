@@ -36,7 +36,7 @@ const cards: Flashcard[] = [
 
 <template>
   <div class="hw-scope @container p-4 pb-3">
-    <div class="min-w-0 text-center">
+    <div class="min-w-0">
       <h2 class="text-[15px] font-semibold">
         Operating Systems Flashcards
       </h2>
