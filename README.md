@@ -115,3 +115,7 @@ Each widget lands in `dist/widgets/<slug>.html`. Attach it to a Hermes reply wit
 ```bash
 setsid nohup pnpm dev > /tmp/hermes-widgets-dev.log 2>&1 < /dev/null &
 ```
+
+## License
+
+MIT — see [LICENSE](LICENSE). Bundled third-party dependencies keep their own licenses.
