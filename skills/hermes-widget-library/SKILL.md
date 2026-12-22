@@ -54,6 +54,8 @@ Exports land in `dist/widgets/<slug>.html`. The showcase runs at `http://localho
 | Compound-interest calculator | `src/widgets/CompoundInterest.vue` |
 | 3D scene template (lights, camera, orbit controls) | `src/components/three/ThreeScene.vue` + `src/components/three/types.ts` |
 | 3D playground widget | `src/widgets/ThreePlayground.vue` |
+| Molecule viewer template + data | `src/components/chemistry/MoleculeViewer.vue`, `types.ts`, `elements.ts`, `molecules.ts` |
+| Molecule demo | `src/widgets/MoleculeDemo.vue` |
 | Flashcard deck (reveal answer, prev/next, progress) | `src/components/study/Flashcards.vue`, `flashcards.ts` |
 | Step timeline / explainer controls | `src/components/scrolly/StepStage.vue` |
 | WebGL explainer examples | `src/widgets/ExplainerDemo.vue`, `src/widgets/HandshakeDemo.vue` |
@@ -65,7 +67,7 @@ Exports land in `dist/widgets/<slug>.html`. The showcase runs at `http://localho
 | Showcase shell and layout | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
 | Single-file export script | `scripts/export-widget.mjs` |
 
-Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `DijkstraDemo`, `StateMachineDemo`, `PipelineDemo`, `MemoryDemo`, `FlashcardsDemo`, `GanttDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`.
+Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `DijkstraDemo`, `StateMachineDemo`, `PipelineDemo`, `MemoryDemo`, `FlashcardsDemo`, `GanttDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`, `MoleculeDemo`.
 
 ## Build a new widget
 
@@ -98,6 +100,7 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathD
 - **`SequenceDiagram`** — ordered interactions between actors: `actors` (`id`, `label`, `subtitle`, `color`), `messages` (`from`, `to`, `label`, `detail`, `kind: 'call' | 'reply'`, `dashed`, `color`), `rowGap`, `label`. Auto layout and height, label wrapping, self-message loops, request/reply legend belongs in the widget (see `SequenceDemo.vue`).
 - **`FunctionPlot`** — wraps `LinePlot` + `expression.ts`; accepts LaTeX like `\sin(x)`, `\int_{0}^{x} \sin(t)\,dt`, `\mathrm{Si}(x)`, constants like `\pi`. Editable inputs by default; fixed embedding via `editable=false`, `showHeader=false` and `curves`/`xMin`/`xMax`/`height` (default 178). Valid inputs show a live displaystyle KaTeX preview under the field; the legend is rendered with KaTeX and matching color dots (LinePlot built-in legend disabled).
 - **`CompoundInterest`** — starting capital, monthly contribution, rate and term inputs plus chart; copy its input + chart layout for similar calculators.
+- **`MoleculeViewer`** — molecule viewer on `ThreeScene`: `molecule` (`name`, `formula`, `atoms`, `bonds`), `mode` (`'ball-stick'` / `'space-filling'`), `height` (260), `autoRotate`, `showHint`, `label`; emits `select(id)`. Atoms carry `id`, `element`, `position` in Å, optional `label`/`charge`/`color`/`radius`; bonds reference atom ids with `order` 1/2/3. CPK colors and radii live in `elements.ts`; presets `WATER`, `ETHANOL`, `CAFFEINE` in `molecules.ts`. Demo: `MoleculeDemo.vue` (slug `molecule-demo`, ~374 px desktop / ~433 px mobile, export ~748 kB).
 - **`ThreeScene`** — WebGL host: `height`, `camera-position`, `fov`, `lights`, `controls: 'orbit' | 'none'`, `bare`, `autoRotate`, and `@ready` giving `{ scene, camera, renderer, element, onFrame, invalidate, dispose }`. Default orbit is free (drag rotate + wheel zoom). For explainer scenes only, pass `rotate-limit` (> 0 rad), `pitch-limit`, `zoom-min`, `zoom-max` for damped limited orbit with rubber-band spring-back. With `bare` + `height="100%"`, the parent must have real height.
 - **`Flashcards`** — interactive study deck: `cards` (`id`, `front`, `back`, optional `hint`/`tag`), `startIndex`, `wrap`, `label`; narrow centered stack (max 335 px card, two fanned neutral under-cards, no shadow), 3D `rotateY` flip on Show/Hide answer, deck-swipe previous/next animations, shadcn outline Buttons with Lucide icons, left-aligned demo header, progress bar and fixed 228 px card height. Demo: `FlashcardsDemo.vue` (slug `flashcards-demo`, four OS cards, ~346 px desktop / ~362 px mobile).
 - **`StepStage`** — step timeline template: `steps` (`label`, `caption`, `duration`), `autoplay`, `loop`, `interval`, `aspect`, `height`, `showControls`, `aria-label`; slot receives `{ index, step, progress, playing, count }`; emits `change(index)`. Renders title/caption, prev/play/next, counter and a full-width scrubber. Use `aspect="680 / 210"` for explainers (≈287 px stage at 928 px width, total ≈373 px). Pause via `.sv-btn[aria-label=Pause]` (the class sits on a shared shadcn outline `Button`; controls use Lucide icons).

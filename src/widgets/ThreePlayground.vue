@@ -6,6 +6,7 @@ import type { ThreeApi } from '@/components/three/types'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { resolveCssColor } from '@/lib/color'
 
 type Shape = 'knot' | 'box' | 'sphere'
 
@@ -35,16 +36,6 @@ const api = shallowRef<ThreeApi | null>(null)
 let mesh: THREE.Mesh | null = null
 let stopFrame: (() => void) | null = null
 
-function resolveCssColor(el: HTMLElement, variable: string, fallback: string): string {
-  const raw = getComputedStyle(el).getPropertyValue(variable).trim() || fallback
-  const ctx = document.createElement('canvas').getContext('2d')
-  if (!ctx) return fallback
-  ctx.fillStyle = '#000000'
-  ctx.fillStyle = raw
-  const normalized = ctx.fillStyle
-  if (typeof normalized === 'string' && normalized !== '#000000') return normalized
-  return raw.startsWith('#') ? raw : fallback
-}
 
 function geometryFor(value: Shape): THREE.BufferGeometry {
   if (value === 'box') return new THREE.BoxGeometry(1.5, 1.5, 1.5)

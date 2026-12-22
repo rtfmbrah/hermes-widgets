@@ -204,6 +204,21 @@ Props: `viewBox` (default `'0 0 520 200'`), `label` (aria-label). Slot SVG conte
 
 Keep `preserveAspectRatio="xMidYMid meet"` and give labels enough space at narrow widths. For a full widget example see `SvgSketch.vue`, `HexPortsDiagram.vue`, `ModularDeployment.vue`.
 
+## MoleculeViewer (`src/components/chemistry/MoleculeViewer.vue`)
+
+Data model (`types.ts`):
+
+```ts
+type Vec3 = [number, number, number]
+interface Atom { id: string; element: string; position: Vec3; label?: string; charge?: number; color?: string; radius?: number }
+interface Bond { a: string; b: string; order?: 1 | 2 | 3 }
+interface Molecule { name: string; formula: string; atoms: Atom[]; bonds: Bond[] }
+```
+
+Props: `molecule` (`Molecule`), `mode` (`'ball-stick'` | `'space-filling'`, default `'ball-stick'`), `height` (`260`), `autoRotate` (`false`), `showHint` (`true`), `label`. Emits `select(id)` on click; hover shows an atom pill, selected atom keeps an emissive accent highlight. Coordinates are in Å and centered in the viewer; orientation is not changed by the component. `elements.ts` holds CPK colors plus `ballRadius` and `spaceRadius`; unknown elements fall back to a neutral gray. `molecules.ts` ships `WATER`, `ETHANOL`, and `CAFFEINE` (PubChem 3D conformers; water uses canonical bent geometry). Add a molecule by appending a `Molecule` object; no parser is needed.
+
+Double and triple bonds render as parallel offset cylinders (order 2/3) perpendicular to the camera direction, with two-tone color blending between atom colors. Camera fit uses atom extents along the view plane (`max(extentRight / tanH, extentUp / tanV) * 1.06 + depth * 0.5`) with `minDistance = distance * 0.5` and `maxDistance = distance * 1.9`. Use it inside a `hw-scope hw-widget` with shadcn `ToggleGroup`/`Switch` controls as in `MoleculeDemo.vue`. Desktop ~374 px; mobile ~433 px; export ~748 kB.
+
 ## Formatting helpers (`src/lib/format.ts`)
 
 `formatNumber(value, digits = 2)` and `formatEuro(value, digits = 0)` use cached `Intl.NumberFormat('en-US')` with EUR currency. Use them for axis labels, sliders and hover text so numbers stay consistent.

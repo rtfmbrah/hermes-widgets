@@ -3,6 +3,7 @@ import { onBeforeUnmount, shallowRef, watch } from 'vue'
 import * as THREE from 'three'
 import ThreeScene from '@/components/three/ThreeScene.vue'
 import type { ThreeApi } from '@/components/three/types'
+import { resolveCssColor } from '@/lib/color'
 
 type SurfaceFn = (x: number, y: number) => number
 
@@ -31,16 +32,6 @@ const api = shallowRef<ThreeApi | null>(null)
 let surface: THREE.Mesh | null = null
 let lines: THREE.LineSegments | null = null
 
-function resolveCssColor(el: HTMLElement, variable: string, fallback: string): string {
-  const raw = getComputedStyle(el).getPropertyValue(variable).trim() || fallback
-  const ctx = document.createElement('canvas').getContext('2d')
-  if (!ctx) return fallback
-  ctx.fillStyle = '#000000'
-  ctx.fillStyle = raw
-  const normalized = ctx.fillStyle
-  if (typeof normalized === 'string' && normalized !== '#000000') return normalized
-  return raw.startsWith('#') ? raw : fallback
-}
 
 function clear() {
   const current = api.value

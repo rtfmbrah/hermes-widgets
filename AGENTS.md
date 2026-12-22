@@ -42,6 +42,8 @@ If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-t
 | Finance/what-if example | `src/widgets/CompoundInterest.vue` |
 | 3D template | `src/components/three/ThreeScene.vue`, `src/components/three/types.ts` |
 | 3D playground | `src/widgets/ThreePlayground.vue` |
+| Molecule viewer template + data | `src/components/chemistry/MoleculeViewer.vue`, `types.ts`, `elements.ts`, `molecules.ts` |
+| Molecule demo | `src/widgets/MoleculeDemo.vue` |
 | Flashcard template | `src/components/study/Flashcards.vue`, `src/components/study/flashcards.ts` |
 | Step timeline template | `src/components/scrolly/StepStage.vue` |
 | WebGL explainers | `src/widgets/ExplainerDemo.vue`, `src/widgets/HandshakeDemo.vue` |

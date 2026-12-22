@@ -25,6 +25,7 @@ import MemoryDemo from './MemoryDemo.vue'
 import FlashcardsDemo from './FlashcardsDemo.vue'
 import SvgSketch from './SvgSketch.vue'
 import ThreePlayground from './ThreePlayground.vue'
+import MoleculeDemo from './MoleculeDemo.vue'
 
 export type WidgetGroup =
   | 'Charts & Plots'
@@ -219,6 +220,13 @@ export const widgets: WidgetEntry[] = [
     lead: 'Templates without inputs or controls',
     group: 'Templates & Canvases',
     component: EmbedDemos,
+  },
+  {
+    slug: 'molecule-demo',
+    title: 'Molecule Viewer',
+    lead: 'Water, ethanol and caffeine in 3D — drag to inspect',
+    group: '3D & Explainers',
+    component: MoleculeDemo,
   },
   {
     slug: 'explainer-demo',
