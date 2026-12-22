@@ -2,7 +2,7 @@
 name: widget-router
 description: Decide whether and which chat widget template fits.
 version: 0.1.0
-author: Mirza, Hermes Agent
+author: Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
 metadata:

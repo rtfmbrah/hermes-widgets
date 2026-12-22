@@ -76,5 +76,5 @@ If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-t
 
 ## Publishing notes
 
-`pnpm export` writes `dist/widgets/<slug>.html`. The Hermes chat preview loads that standalone file from the widgets directory (`~/.hermes/widgets/` on the Hermes host); the reply directive must use the absolute path. When working from another machine, copy changed source files to the peecee checkout, run typecheck/export there, then copy the exported HTML into the Hermes widgets directory.
+`pnpm export` writes `dist/widgets/<slug>.html`. Attach that standalone file to a Hermes reply with `::preview{file="<absolute path>"}` alone on its own line; the directive must use an absolute path.
 

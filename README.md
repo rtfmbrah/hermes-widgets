@@ -84,17 +84,19 @@ Repository-local skills describe how to use and extend the library:
 ## Publishing into chat
 
 ```bash
-pnpm export                                              # on peecee
-scp peecee:/home/mm/projects/hermes-widgets/dist/widgets/<slug>.html ~/.hermes/widgets/   # from the Hermes LXC
+pnpm export
 ```
 
-Then in chat: `::preview{file="/home/hermes/.hermes/widgets/<slug>.html"}`.
+Each widget lands in `dist/widgets/<slug>.html`. Attach it to a Hermes reply with the preview directive on its own line, using an absolute path:
+
+```text
+::preview{file="/absolute/path/to/dist/widgets/<slug>.html"}
+```
 
 ## Dev server
 
-Runs on peecee at `0.0.0.0:5173`. After a peecee reboot or a disconnect:
+`pnpm dev` serves the showcase at `http://localhost:5173`. Pass `-- --host 0.0.0.0` to expose it on the local network. To keep it running in the background:
 
 ```bash
-cd ~/projects/hermes-widgets
 setsid nohup pnpm dev > /tmp/hermes-widgets-dev.log 2>&1 < /dev/null &
 ```

@@ -2,7 +2,7 @@
 name: hermes-widget-library
 description: Build, export, and publish Vue chat widgets.
 version: 0.1.0
-author: Mirza, Hermes Agent
+author: Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
 metadata:
@@ -31,7 +31,7 @@ pnpm export HandshakeDemo # one widget by component name
 
 Showcase URL parameters: `?theme=dark&width=360&widget=handshake-demo`. Width defaults to `auto` (fluid preview sheet); `width=360` uses the narrow 360 px column.
 
-Exports land in `dist/widgets/<slug>.html`. The dev showcase runs on peecee (`http://localhost:5173`); another machine can edit a copy and `scp` files over, then run `pnpm typecheck` and `pnpm export` on the peecee repo.
+Exports land in `dist/widgets/<slug>.html`. The showcase runs at `http://localhost:5173`; run `pnpm typecheck` and `pnpm export` from the repo checkout after editing.
 
 ## Where to change what
 
@@ -75,7 +75,7 @@ Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathD
 4. Make it responsive with container queries (`@min-[620px]:...`), not viewport breakpoints. Keep visible UI text English. No external fonts, scripts, CDNs or image URLs.
 5. Keep height compact: target ≤ ~380 px total at desktop chat width and no horizontal overflow at 360 px. Avoid internal scroll containers; the preview frame sizes from content height.
 6. Run `pnpm typecheck` and `pnpm export <PascalName>`; both must exit 0.
-7. Publish: copy `dist/widgets/<slug>.html` to `~/.hermes/widgets/<slug>.html`, then put `::preview{file="<absolute path to ~/.hermes/widgets/<slug>.html>"}` alone on its own line in the reply. Never deliver an unverified widget.
+7. Publish: put `::preview{file="/absolute/path/to/dist/widgets/<slug>.html"}` alone on its own line in the reply, pointing at the exported file. Never deliver an unverified widget.
 
 ## Templates at a glance
 
@@ -118,7 +118,7 @@ Detailed props and patterns are in `references/templates.md` and `references/exp
 - **Explainer height** — chat preview showed a scrollbar at 427 px total; `aspect="680 / 210"` brings it to ~373 px. Scale the Three.js root from camera aspect and visible width so scenes still fill mobile at 360 px. Keep `html, body { overflow: hidden; }` in `src/assets/index.css`: the preview iframe can otherwise pick up a stray scrollbar from subpixel rounding even when the widget content fits exactly.
 - **WebGL/headless verification** — rAF is heavily throttled in the agent browser; final animated states can take many seconds or never appear in a short screenshot. Pause first, wait several frames, or inject a faster clock via `Page.addScriptToEvaluateOnNewDocument`; WebGL screenshots may catch a blank canvas mid-frame. Set device metrics before navigating, not after.
 - **Canvas text in 3D** — make the canvas wider than you think for bold badge text (e.g. 512×128 for a 30 px label), billboard planes to the camera, keep lighting symmetric or one side looks faded, and dispose CanvasTextures on unmount/ready.
-- **Package manager** — use pnpm on peecee; npm can fail on `allow-scripts` in `~/.npmrc`.
+- **Package manager** — use pnpm; npm can fail on `allow-scripts` policies in some environments.
 
 ## Verification
 
@@ -126,6 +126,6 @@ Detailed props and patterns are in `references/templates.md` and `references/exp
 - [ ] Browser check at 960 px and 360 px: no horizontal overflow, no scrollbar, height in budget.
 - [ ] Controls actually change state (click/slider/step seeking) and colors flip with injected frame variables.
 - [ ] `vision_analyze` on screenshots confirms text is legible, nothing overlaps or clips, and English copy is used.
-- [ ] Copied export to `~/.hermes/widgets/` and reply uses the preview directive.
+- [ ] Reply uses the preview directive with the absolute path to the exported HTML.
 
 For templates and props see `references/templates.md`; for the WebGL explainer recipe see `references/explainers.md`.

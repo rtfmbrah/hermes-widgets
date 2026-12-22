@@ -70,4 +70,4 @@ Use for ordered "how X works" stories. Copy `src/widgets/ExplainerDemo.vue` (mon
   `(()=>{let t=1000; performance.now=()=>{t+=100; return t}; window.requestAnimationFrame=(cb)=>setTimeout(()=>cb(performance.now()),4);})()`
 - Measure `document.body.scrollHeight` at 960 and 360 px width (set device metrics before navigation); assert no horizontal overflow and height ≤ ~380 px at desktop chat width.
 - `vision_analyze` every settled step screenshot: check legibility, overlap, clipped text, contrast and direction arrows.
-- Re-run `pnpm typecheck` once if it dies with exit 139 (SIGSEGV); update `registry.ts`; export with `pnpm export <PascalName>` and copy the HTML to `~/.hermes/widgets/`.
+- Re-run `pnpm typecheck` once if it dies with exit 139 (SIGSEGV); update `registry.ts`; export with `pnpm export <PascalName>` and attach the exported HTML to the reply.
