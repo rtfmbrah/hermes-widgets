@@ -1,30 +1,16 @@
 <script setup lang="ts">
 import MapView from '@/components/map/MapView.vue'
-import type { MapRoutePlanner } from '@/components/map/types'
-import { areas, labels, lines, markers, station } from './map-demo-data'
-import { routes } from './map-demo-routes'
+import type { MapDirectionsOptions } from '@/components/map/types'
+import { markers, station } from './map-demo-data'
 
-const routePlanner: MapRoutePlanner = {
-  places: [station, ...markers],
-  routes,
-  initial: { startId: station.id, endId: 'osm-node-2419064718' },
-  label: 'Driving',
+const directions: MapDirectionsOptions = {
+  start: station,
+  destination: markers.find(marker => marker.id === 'osm-node-2419064718'),
 }
 </script>
 
 <template>
   <div class="hw-scope hw-widget !p-0">
-    <MapView
-      :areas="areas"
-      :lines="lines"
-      :labels="labels"
-      :markers="markers"
-      :route-planner="routePlanner"
-      :height="296"
-      :mobile-height="368"
-      map-title="Burger King in Cologne"
-      label="Burger King locations and driving directions in Cologne"
-      attribution="© OpenStreetMap contributors · Routes by OSRM"
-    />
+    <MapView :markers="markers" :directions="directions" :height="260" :mobile-height="362" />
   </div>
 </template>

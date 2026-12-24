@@ -31,9 +31,16 @@ import sys
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 HERMES_AGENT = Path(os.environ.get("HERMES_AGENT_DIR", "~/.hermes/hermes-agent")).expanduser()
-CHECK_VERSION = "2"
+CHECK_VERSION = "3"
+NETWORK_HOSTS = frozenset({
+    "tile.openstreetmap.org",
+    "nominatim.openstreetmap.org",
+    "routing.openstreetmap.de",
+    "api.transitous.org",
+})
 DESKTOP_MAX_HEIGHT = 450.0
 MOBILE_MAX_HEIGHT = 600.0
 COMPACT_TARGET_HEIGHT = 380.0
@@ -67,8 +74,12 @@ def harness_script(items: list[dict[str, str]], interact: bool, view: str) -> st
     width, height, mobile = VIEWPORTS[view]
     template = r'''
 import json
+import os
 import time
 from pathlib import Path
+from urllib.request import urlopen
+
+from websockets.sync.client import connect
 
 ITEMS = __ITEMS__
 VIEW = __VIEW__
@@ -141,6 +152,11 @@ PROBE = r"""
   const overflowRight = all.filter((el) => {
     if (!visible(el)) return false;
     const rect = el.getBoundingClientRect();
+    const canvas = el.parentElement?.closest('.leaflet-container');
+    if (canvas && ['hidden', 'clip'].includes(getComputedStyle(canvas).overflowX)) {
+      const bounds = canvas.getBoundingClientRect();
+      if (bounds.left >= -1 && bounds.right <= innerWidth + 1) return false;
+    }
     return rect.right > innerWidth + 1 || rect.left < -1;
   }).slice(0, 6).map((el) => {
     const rect = el.getBoundingClientRect();
@@ -158,10 +174,6 @@ PROBE = r"""
     sh: el.scrollHeight,
     ch: el.clientHeight,
   }));
-  const external = performance.getEntriesByType('resource')
-    .map((entry) => entry.name)
-    .filter((name) => /^https?:/i.test(name))
-    .slice(0, 10);
   return {
     innerWidth: innerWidth,
     innerHeight: innerHeight,
@@ -184,7 +196,6 @@ PROBE = r"""
     scrollables: scrollables,
     overflowRight: overflowRight,
     clipped: clipped,
-    external: external,
     errors: (window.__widgetCheckErrors || []).slice(),
   };
 })()
@@ -238,29 +249,62 @@ AFTER_CLICK = r"""
 })()
 """
 
+def cdp_websocket_url():
+    socket_url = os.environ.get('BU_CDP_WS')
+    if socket_url:
+        return socket_url
+    with urlopen(os.environ['BU_CDP_URL'].rstrip('/') + '/json/version', timeout=5) as response:
+        return json.load(response)['webSocketDebuggerUrl']
+
+
+def wait_for_cdp(socket, message_id, requests):
+    deadline = time.monotonic() + 8
+    while True:
+        message = json.loads(socket.recv(timeout=max(0, deadline - time.monotonic())))
+        if message.get('method') == 'Network.requestWillBeSent':
+            url = message['params']['request']['url']
+            if url.lower().startswith(('http://', 'https://')):
+                requests.add(url)
+        if message.get('id') == message_id:
+            if 'error' in message:
+                raise RuntimeError(message['error'])
+            return message.get('result', {})
+
+
 for ITEM in ITEMS:
     OUT = Path(ITEM["out"])
     OUT.mkdir(parents=True, exist_ok=True)
-    new_tab('about:blank')
+    (OUT / (VIEW + '.json')).unlink(missing_ok=True)
+    (OUT / (VIEW + '.png')).unlink(missing_ok=True)
+    target_id = new_tab('about:blank')
     cdp('Emulation.setDeviceMetricsOverride', width=WIDTH, height=HEIGHT, deviceScaleFactor=1, mobile=MOBILE)
     cdp('Page.addScriptToEvaluateOnNewDocument', source=ERROR_HOOK)
-    goto_url(ITEM["url"])
-    wait_for_load()
-    cdp('Page.bringToFront')
-    time.sleep(3.0)
+    requests = set()
+    with connect(cdp_websocket_url(), max_queue=4096, close_timeout=1) as socket:
+        socket.send(json.dumps({'id': 1, 'method': 'Target.attachToTarget', 'params': {'targetId': target_id, 'flatten': True}}))
+        session_id = wait_for_cdp(socket, 1, requests)['sessionId']
+        socket.send(json.dumps({'id': 2, 'method': 'Network.enable', 'sessionId': session_id}))
+        wait_for_cdp(socket, 2, requests)
+        goto_url(ITEM["url"])
+        wait_for_load()
+        cdp('Page.bringToFront')
+        time.sleep(3.0)
 
-    probe = js(PROBE)
-    capture_screenshot(str(OUT / (VIEW + '.png')))
-    initial_errors = list(probe.get('errors') or [])
-    clicked = {'clicked': 0, 'names': []}
-    if INTERACT:
-        clicked = js(CLICK)
-        time.sleep(0.35)
-        after = js(AFTER_CLICK)
-        probe['errors'] = list(dict.fromkeys(initial_errors + (after.get('errors') or [])))
-        probe['scrollables_after_clicks'] = after.get('scrollables', [])
-    probe['clicked'] = clicked
-    probe['view'] = VIEW
+        probe = js(PROBE)
+        capture_screenshot(str(OUT / (VIEW + '.png')))
+        initial_errors = list(probe.get('errors') or [])
+        clicked = {'clicked': 0, 'names': []}
+        if INTERACT:
+            clicked = js(CLICK)
+            time.sleep(0.35)
+            after = js(AFTER_CLICK)
+            probe['errors'] = list(dict.fromkeys(initial_errors + (after.get('errors') or [])))
+            probe['scrollables_after_clicks'] = after.get('scrollables', [])
+        probe['clicked'] = clicked
+        probe['view'] = VIEW
+        socket.send(json.dumps({'id': 3, 'method': 'Network.disable', 'sessionId': session_id}))
+        wait_for_cdp(socket, 3, requests)
+    probe['external'] = sorted(requests)
     (OUT / (VIEW + '.json')).write_text(json.dumps(probe, indent=2))
 '''
     return (
@@ -278,8 +322,9 @@ def lint_built_html(text: str) -> list[str]:
     failures: list[str] = []
     checks = [
         (r"fonts\.googleapis\.com|fonts\.gstatic\.com", "external Google Fonts reference"),
-        (r"<script[^>]+\bsrc\s*=\s*[\"']https?://", "external script URL"),
-        (r"<link[^>]+\bhref\s*=\s*[\"']https?://", "external stylesheet/link URL"),
+        (r"<script\b[^>]*\ssrc\s*=\s*[\"']?(?:https?:)?//", "external script URL"),
+        (r"<link\b[^>]*\shref\s*=\s*[\"']?(?:https?:)?//", "external stylesheet/link URL"),
+        (r"@import\s*(?:url\(\s*)?[\"']?(?:https?:)?//", "@import of an external resource"),
     ]
     for pattern, label in checks:
         if re.search(pattern, text, re.I):
@@ -295,7 +340,7 @@ def lint_source_dir(source: Path) -> tuple[list[str], list[str]]:
         return [f"lint: source directory not found: {source}"], []
     hard = [
         (r"fonts\.googleapis\.com|fonts\.gstatic\.com", "external Google Fonts reference"),
-        (r"@import\s+url\(\s*[\"']?https?://", "@import of an external resource"),
+        (r"@import\s*(?:url\(\s*)?[\"']?(?:https?:)?//", "@import of an external resource"),
         (r"\b(?:bg|text)-(?:white|black)\b", "hardcoded white/black utility"),
         (r"(?:background|background-color)\s*[:=]\s*[\"']?\s*(?:#fff(?:fff)?\b|#000(?:000)?\b|white\b|black\b)", "literal white/black background"),
     ]
@@ -356,7 +401,7 @@ def run_child(items: list[dict[str, str]], view: str, interact: bool, timeout: i
 
 
 def summarize_view(
-    name: str, data: dict[str, Any], desktop_max: float, mobile_max: float
+    name: str, data: dict[str, Any], desktop_max: float, mobile_max: float, *, allow_network: bool = False
 ) -> tuple[list[str], list[str]]:
     failures: list[str] = []
     warnings: list[str] = []
@@ -374,8 +419,19 @@ def summarize_view(
         warnings.append(f"{name}: height {height}px is above the {COMPACT_TARGET_HEIGHT}px compact target")
     if data.get("unnamedButtons"):
         failures.append(f"{name}: {data['unnamedButtons']} button(s) without visible text, aria-label or title")
-    if data.get("external"):
-        failures.append(f"{name}: external HTTP resources: {', '.join(data['external'][:3])}")
+    blocked_urls = []
+    allowed_hosts: dict[str, int] = {}
+    for url in data.get("external", []):
+        host = urlsplit(url).hostname
+        if allow_network and host in NETWORK_HOSTS:
+            allowed_hosts[host] = allowed_hosts.get(host, 0) + 1
+        else:
+            blocked_urls.append(url)
+    if blocked_urls:
+        failures.append(f"{name}: external HTTP resources: {', '.join(blocked_urls[:3])}")
+    if allowed_hosts:
+        requests = ", ".join(f"{host} ({count})" for host, count in sorted(allowed_hosts.items()))
+        warnings.append(f"{name}: allowed runtime requests: {requests}")
     if data.get("errors"):
         failures.extend(f"{name}: JS {error}" for error in data["errors"][:6])
     if data.get("overflowRight"):
@@ -396,11 +452,11 @@ def summarize_view(
     return failures, warnings
 
 
-def content_key(html_bytes: bytes, desktop_max: float, mobile_max: float, lint_flag: bool) -> str:
+def content_key(html_bytes: bytes, desktop_max: float, mobile_max: float, lint_flag: bool, allow_network: bool) -> str:
     h = hashlib.sha256()
     h.update(CHECK_VERSION.encode())
     h.update(html_bytes)
-    h.update(f"|{desktop_max:g}|{mobile_max:g}|{int(lint_flag)}".encode())
+    h.update(f"|{desktop_max:g}|{mobile_max:g}|{int(lint_flag)}|{int(allow_network)}".encode())
     return h.hexdigest()[:20]
 
 
@@ -472,6 +528,7 @@ def main() -> int:
     parser.add_argument("--out-dir", help="Directory for screenshots and report.json (single file only)")
     parser.add_argument("--json", action="store_true", help="Print the full report(s) as JSON")
     parser.add_argument("--no-interact", action="store_true", help="Do not click controls")
+    parser.add_argument("--allow-network", action="store_true", help="Allow runtime HTTP requests to approved map services")
     parser.add_argument("--no-cache", action="store_true", help="Ignore the content-hash result cache")
     parser.add_argument("--no-lint", action="store_true", help="Skip static lint rules")
     parser.add_argument("--timeout", type=int, default=60, help="Per-view browser probe timeout in seconds")
@@ -524,7 +581,7 @@ def main() -> int:
         out_dir: Path = job["out_dir"]
         raw_bytes = html.read_bytes()
         lint_failures = ([] if args.no_lint else lint_built_html(raw_bytes.decode("utf-8", errors="replace"))) + source_failures
-        key = content_key(raw_bytes, desktop_max, mobile_max, not args.no_lint)
+        key = content_key(raw_bytes, desktop_max, mobile_max, not args.no_lint, args.allow_network)
         cached = None if args.no_cache else restore_cache(key, out_dir)
         if cached is not None and not lint_failures:
             cached["warnings"] = list(dict.fromkeys(cached.get("warnings", []) + source_warnings))
@@ -595,7 +652,7 @@ def main() -> int:
                     failures.append(f"{view}: probe produced no report")
                     continue
                 raw[view] = json.loads(view_file.read_text())
-                f, w = summarize_view(view, raw[view], desktop_max, mobile_max)
+                f, w = summarize_view(view, raw[view], desktop_max, mobile_max, allow_network=args.allow_network)
                 failures.extend(f)
                 warnings.extend(w)
                 if not (out_dir / f"{view}.png").is_file():

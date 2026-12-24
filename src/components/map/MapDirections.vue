@@ -1,91 +1,76 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowDownUp, ArrowLeftRight, Car, ChevronDown } from '@lucide/vue'
+import { ArrowDownUp, ArrowLeftRight, Bike, Car, Footprints, LoaderCircle, TrainFront } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import type { MapMarker, MapRoute, MapRouteSelection } from './types'
+import MapAddressField from './MapAddressField.vue'
+import type { MapMode, MapPlace, MapRoute } from './types'
 
-const props = defineProps<{
-  route?: MapRoute
-  selection?: MapRouteSelection
-  places?: readonly MapMarker[]
-  narrow: boolean
-}>()
-
-const emit = defineEmits<{ 'update:selection': [selection: MapRouteSelection] }>()
-const fields = [
-  { key: 'startId', label: 'Start', badge: 'A' },
-  { key: 'endId', label: 'Destination', badge: 'B' },
+const props = defineProps<{ route?: MapRoute; status: string; failed: boolean; loading: boolean }>()
+const emit = defineEmits<{ retry: [] }>()
+const start = defineModel<MapPlace | undefined>('start')
+const destination = defineModel<MapPlace | undefined>('destination')
+const mode = defineModel<MapMode>('mode', { required: true })
+const modes = [
+  { key: 'drive', label: 'Drive', icon: Car },
+  { key: 'bike', label: 'Bike', icon: Bike },
+  { key: 'walk', label: 'Walk', icon: Footprints },
+  { key: 'transit', label: 'Transit', icon: TrainFront },
 ] as const
-const number = new Intl.NumberFormat('en', { maximumFractionDigits: 1 })
-const metrics = computed(() => {
-  const { distanceMeters: meters, durationSeconds: seconds } = props.route ?? {}
-  return [
-    meters === undefined ? '' : meters < 1000 ? `${number.format(meters)} m` : `${number.format(meters / 1000)} km`,
-    seconds === undefined ? '' : seconds < 60 ? `${number.format(seconds)} sec` : `${number.format(seconds / 60)} min`,
-  ].filter(Boolean).join(' · ')
+const distance = computed(() => {
+  const meters = props.route?.distanceMeters
+  if (meters === undefined) return ''
+  return meters < 1000 ? `${Math.round(meters)} m` : `${new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(meters / 1000)} km`
+})
+const duration = computed(() => {
+  const seconds = props.route?.durationSeconds
+  if (seconds === undefined) return ''
+  if (seconds < 60) return `${Math.round(seconds)} sec`
+  const minutes = Math.round(seconds / 60)
+  const hours = Math.floor(minutes / 60)
+  return hours ? `${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`
 })
 
-function update(key: keyof MapRouteSelection, event: Event) {
-  if (!props.selection) return
-  emit('update:selection', { ...props.selection, [key]: (event.target as HTMLSelectElement).value })
-}
-
 function swap() {
-  if (!props.selection) return
-  emit('update:selection', { startId: props.selection.endId, endId: props.selection.startId })
+  const previous = start.value
+  start.value = destination.value
+  destination.value = previous
 }
 </script>
 
 <template>
-  <div class="grid min-w-0 gap-2 border-t border-border px-3 py-2" role="group" aria-label="Directions">
-    <div
-      v-if="selection"
-      class="grid min-w-0 items-center gap-x-2 gap-y-1.5"
-      :class="narrow ? 'grid-cols-[minmax(0,1fr)_2.5rem]' : 'grid-cols-[minmax(0,1fr)_2.5rem_minmax(0,1fr)]'"
-    >
-      <label v-for="(field, index) in fields" :key="field.key" class="grid min-w-0 gap-0.5" :class="index ? (narrow ? 'col-start-1 row-start-2' : 'col-start-3 row-start-1') : 'col-start-1 row-start-1'">
-        <span class="text-xs font-medium text-muted-foreground">{{ field.label }}</span>
-        <span class="relative block min-w-0">
-          <span class="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-xs font-bold" :class="index ? 'text-primary' : 'text-foreground'" aria-hidden="true">{{ field.badge }}</span>
-          <select
-            :value="selection[field.key]"
-            :aria-label="field.label"
-            class="h-9 w-full min-w-0 appearance-none truncate rounded-md border border-border bg-card pr-8 pl-7 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-            @change="update(field.key, $event)"
-          >
-            <option v-if="!places?.some(place => place.id === selection?.[field.key])" value="" disabled>Choose a place</option>
-            <option v-for="place in places" :key="place.id" :value="place.id">{{ place.name }}</option>
-          </select>
-          <ChevronDown class="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        </span>
-      </label>
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        class="col-start-2 row-start-1 justify-self-center bg-card"
-        :class="narrow ? 'row-span-2' : 'self-end'"
-        aria-label="Swap start and destination"
-        title="Swap start and destination"
-        :disabled="!selection.startId || !selection.endId || selection.startId === selection.endId"
-        @click="swap"
-      >
-        <ArrowDownUp v-if="narrow" aria-hidden="true" />
-        <ArrowLeftRight v-else aria-hidden="true" />
+  <div class="relative z-10 grid min-w-0 gap-1 border-t border-border bg-card px-2.5 py-1.5 @min-[620px]:px-3" role="group" aria-label="Directions">
+    <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_44px] items-center gap-1 @min-[620px]:grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)]">
+      <MapAddressField v-model="start" label="Start" badge="A" class="col-start-1 row-start-1" />
+      <MapAddressField v-model="destination" label="Destination" badge="B" class="col-start-1 row-start-2 @min-[620px]:col-start-3 @min-[620px]:row-start-1" />
+      <Button type="button" variant="ghost" size="icon" class="col-start-2 row-span-2 row-start-1 size-11 @min-[620px]:row-span-1"
+        aria-label="Swap start and destination" title="Swap start and destination" :disabled="!start || !destination" @click="swap">
+        <ArrowDownUp class="@min-[620px]:hidden" aria-hidden="true" />
+        <ArrowLeftRight class="hidden @min-[620px]:block" aria-hidden="true" />
       </Button>
     </div>
-    <div class="flex min-w-0 items-center gap-2.5" role="status">
-      <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary text-primary" aria-hidden="true"><Car class="size-[18px]" /></span>
-      <div v-if="route" class="min-w-0">
-        <p class="flex flex-wrap items-baseline gap-x-2 leading-tight">
-          <strong class="text-lg font-semibold tabular-nums text-foreground">{{ metrics || route.label || 'Route' }}</strong>
-          <span v-if="metrics" class="text-xs font-medium text-muted-foreground">{{ route.label ?? 'Route' }}</span>
+    <div class="grid min-w-0 grid-cols-4 gap-1" role="group" aria-label="Transport mode">
+      <Button v-for="item in modes" :key="item.key" type="button" variant="ghost"
+        class="h-11 min-w-0 gap-1 px-1 text-xs text-muted-foreground @min-[620px]:gap-2 @min-[620px]:text-sm"
+        :class="mode === item.key && 'bg-accent font-semibold text-accent-foreground ring-1 ring-inset ring-border'"
+        :aria-pressed="mode === item.key" @click="mode = item.key">
+        <component :is="item.icon" class="!size-4 shrink-0" aria-hidden="true" /><span>{{ item.label }}</span>
+      </Button>
+    </div>
+    <div class="flex min-h-[50px] min-w-0 items-center justify-between gap-2 px-0.5">
+      <div class="min-w-0" role="status" aria-atomic="true" :aria-busy="loading">
+        <template v-if="route">
+          <p class="flex items-baseline gap-2 text-sm leading-tight tabular-nums text-muted-foreground">
+            <strong class="text-xl font-semibold text-foreground">{{ duration }}</strong>
+            <span v-if="distance">{{ distance }}</span>
+            <span v-if="route.transitLines?.length" class="truncate" :title="route.transitLines.join(' · ')">{{ route.transitLines.join(' · ') }}</span>
+          </p>
+          <p v-if="start && destination" class="truncate text-xs leading-tight text-muted-foreground" :title="`${start.name} → ${destination.name}`">{{ start.name }} → {{ destination.name }}</p>
+        </template>
+        <p v-else class="flex items-center gap-2 text-sm text-muted-foreground">
+          <LoaderCircle v-if="loading" class="size-4 shrink-0 animate-spin" aria-hidden="true" />{{ status }}
         </p>
-        <p class="line-clamp-2 text-sm leading-tight wrap-break-word text-foreground">{{ route.start.name }} → {{ route.end.name }}</p>
       </div>
-      <p v-else class="text-sm text-muted-foreground">
-        {{ !selection?.startId || !selection?.endId ? 'Choose a start and destination.' : selection.startId === selection.endId ? 'Choose two different places.' : 'No offline route for this pair.' }}
-      </p>
+      <Button v-if="failed" type="button" variant="outline" class="h-11" @click="emit('retry')">Retry</Button>
     </div>
   </div>
 </template>

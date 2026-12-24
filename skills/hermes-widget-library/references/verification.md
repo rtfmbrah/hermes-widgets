@@ -1,24 +1,33 @@
 # Widget verification loop
 
-Catch layout and behavior problems cheaply before spending a slow vision call. Verification runs on the Hermes agent host (LXC); it must not depend on peecee/the client or a local VLM there. peecee is only the library repo build/export target when changing reusable templates.
+Catch layout and behavior problems cheaply before spending a slow vision call. Run verification on the agent host. A separate library checkout or build host is needed only to build and export reusable templates.
 
 ## One-command check (default)
 
-After every build/export, run from the LXC:
+After every build/export, run on the agent host:
 
 ```bash
 python3 ~/.hermes/widget-lib/scripts/make-widget.py <source-dir> <slug>   # derived: build + lint + check + montage
-~/.hermes/widget-lib/scripts/check-widget.py /home/hermes/.hermes/widgets/<slug>.html [<second.html> ...]
+~/.hermes/widget-lib/scripts/check-widget.py ~/.hermes/widgets/<slug>.html [<second.html> ...]
 ```
 
-The script launches temporary Chromium instances through Hermes' own browser launcher (one browser per viewport, both viewports in parallel, reused across all HTML files of a batch), so it needs no peecee access and no separate browser service. It checks `960x900` desktop and `390x844` mobile, clicks safe controls (Download is skipped), captures both screenshots, and writes `desktop.png`, `mobile.png` and `report.json` to `~/.hermes/cache/widget-checks/<slug>/`. Runtime is ~10 s for one widget, ~12-13 s for several in one call, and cached PASS results (same HTML bytes + budgets) return in under 0.2 s.
+The script launches temporary Chromium instances through Hermes' own browser launcher (one browser per viewport, both viewports in parallel, reused across all HTML files of a batch), so it needs no separate browser service. It checks `960x900` desktop and `390x844` mobile, clicks safe controls (Download is skipped), captures both screenshots, and writes `desktop.png`, `mobile.png` and `report.json` to `~/.hermes/cache/widget-checks/<slug>/`. Runtime is ~10 s for one widget, ~12-13 s for several in one call, and cached PASS results (same HTML bytes, check settings and budgets) return in under 0.2 s.
 
 Exit codes: `0` PASS, `1` FAIL, `2` tool/setup error. Read the printed failures; fix them and rerun before calling vision.
 
-- **Static lint before Chromium:** external Google Fonts, `<script src="http(s)://…">` or `<link href="http(s)://…">` in the built HTML; with `--source <dir>` also `@import url(http…)`, `bg-white`/`bg-black`/`text-white`/`text-black`, literal white/black CSS backgrounds (FAIL), plus gradients and `position: fixed` (notes).
-- **FAIL:** horizontal page overflow, mobile layout viewport wider than 500 px (missing responsive viewport meta), widget height above the view budget (desktop 450 px, mobile 600 px), buttons without text/`aria-label`/`title`, external `http(s)` resources, JS `error`/`unhandledrejection`/`console.error`, elements extending outside the viewport.
+- **Static lint before Chromium:** external Google Fonts, `<script src="http(s)://…">` or `<link href="http(s)://…">` and external `@import` in the built HTML; with `--source <dir>` also `bg-white`/`bg-black`/`text-white`/`text-black`, literal white/black CSS backgrounds (FAIL), plus gradients and `position: fixed` (notes).
+- **FAIL:** horizontal page overflow, mobile layout viewport wider than 500 px (missing responsive viewport meta), widget height above the view budget (desktop 450 px, mobile 600 px), buttons without text/`aria-label`/`title`, external `http(s)` resources (except the map opt-in below), JS `error`/`unhandledrejection`/`console.error`, elements extending outside the viewport.
 - **Notes (warnings, not failures):** height above the 380 px compact target, scrollable elements (intentional code views are fine), clipped content, controls clicked, source-level gradient/fixed-position hints.
-- **Options:** `--max-height 520` overrides both view budgets (tall canvases/games), `--desktop-max-height`, `--mobile-max-height`, `--source <derived dir>`, `--out-dir <dir>` (single file), `--no-interact`, `--no-cache`, `--no-lint`, `--json`. In `make-widget.py`, `--scene` passes the taller 800/680 px budgets for 3D scene widgets.
+- **Options:** `--max-height 520` overrides both view budgets (tall canvases/games), `--desktop-max-height`, `--mobile-max-height`, `--source <derived dir>`, `--out-dir <dir>` (single file), `--allow-network`, `--no-interact`, `--no-cache`, `--no-lint`, `--json`. In `make-widget.py`, `--scene` passes the taller 800/680 px budgets for 3D scene widgets.
+
+### Live map verification
+
+```bash
+check-widget.py /path/to/map-demo.html --allow-network --no-cache
+check-widget.py /path/to/map-demo.html --no-cache  # expected FAIL for runtime requests
+```
+
+`--allow-network` records runtime HTTP(S) requests to exactly `tile.openstreetmap.org`, `nominatim.openstreetmap.org`, `routing.openstreetmap.de`, and `api.transitous.org` as notes. Other hosts still fail. Static external scripts, stylesheets, Google Fonts and CSS `@import` never become allowed. The checker validates layout and network scope, not provider uptime. Use Chromium to check rendered tiles, submit an address in another city, select a result with the keyboard, compare route geometry and metrics across modes, and check a marker on mobile.
 
 The manual probe and interaction steps below remain for extra checks the script does not cover (slider value readback, dark theme tokens, games with pointer input). Do not repeat them on every intermediate patch.
 

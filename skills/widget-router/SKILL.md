@@ -46,7 +46,7 @@ If unsure, give the short text answer and offer the visual as a next step.
 | Request looks like | Best fit | Start from / why |
 |---|---|---|
 | Ports and adapters, layers, modules, deployment comparison | `PortsAdaptersDiagram.vue` or `DeploymentComparison.vue` | `src/components/diagram/`; pass props for labels, adapters, modules and modes instead of copying markup |
-| Geographic locations, pins, nearby results, or a route on a map | `MapView.vue` | `src/components/map/`; bundle simplified geometry and routes before export; use editable offline directions if the user needs to change endpoints |
+| Geographic locations, pins, nearby results, or a route on a map | `MapView.vue` | `src/components/map/`; bundle Leaflet; use live map tiles and optional worldwide address search and Drive/Bike/Walk/Transit directions. Verify with `check-widget.py --allow-network`. For offline-only requests, use `SvgStage` with bundled geographic data instead |
 | Free-form diagram, control loop, state machine, sketch with boxes/arrows/labels | `SvgStage.vue` | `SvgSketch.vue`; responsive SVG slot with `sg-*` classes |
 | Playable HTML game, raw HTML document, code preview with download | `HtmlView.vue` | `src/components/html/HtmlView.vue`; pass the full self-contained HTML string as `html` and a `filename`; Preview/Code switch and Download included. For games prefer inline WebGL/scripts and a tall `height` (e.g. 430–540) |
 | Function plot, LaTeX input, integral/derivative, parameterized curve | `FunctionPlot.vue` | `src/components/chart/FunctionPlot.vue` + `LinePlot.vue` + `expression.ts`; editable by default, bake values in for an embed |

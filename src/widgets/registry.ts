@@ -219,8 +219,8 @@ export const widgets: WidgetEntry[] = [
   },
   {
     slug: 'map-demo',
-    title: 'Burger King in Cologne',
-    lead: 'Nine locations with editable offline driving directions',
+    title: 'Map & directions',
+    lead: 'Search addresses and compare driving, cycling, walking and transit routes',
     group: 'Templates & Canvases',
     component: MapDemo,
   },

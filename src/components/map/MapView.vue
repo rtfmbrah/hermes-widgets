@@ -1,437 +1,277 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch, watchEffect } from 'vue'
-import { Locate, MapPin, Minus, Plus, X } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { LocateFixed, Minus, Plus, X } from '@lucide/vue'
+import * as L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { Button } from '@/components/ui/button'
-import { useElementWidth } from '@/composables/useElementWidth'
 import MapDirections from './MapDirections.vue'
 import MapPlaceDetails from './MapPlaceDetails.vue'
-import type { MapArea, MapBounds, MapLabel, MapLine, MapMarker, MapPlace, MapPoint, MapRoute, MapRoutePlanner, MapRouteSelection } from './types'
+import { loadRoute } from './services'
+import type { MapDirectionsOptions, MapMarker, MapMode, MapPlace, MapPoint, MapRoute } from './types'
 
 const props = withDefaults(defineProps<{
-  areas?: readonly MapArea[]
-  lines?: readonly MapLine[]
-  labels?: readonly MapLabel[]
   markers?: readonly MapMarker[]
-  route?: MapRoute
-  routePlanner?: MapRoutePlanner
-  bounds?: MapBounds
+  directions?: MapDirectionsOptions
   center?: MapPoint
   zoom?: number
   height?: number
   mobileHeight?: number
   mapTitle?: string
   label?: string
-  attribution?: string
-}>(), {
-  areas: () => [],
-  lines: () => [],
-  labels: () => [],
-  markers: () => [],
-  height: 276,
-  label: 'Interactive map',
+}>(), { markers: () => [], height: 260, mobileHeight: 360, mapTitle: 'Map & directions', label: 'Interactive map' })
+
+type Pin = { id: string; place: MapPlace; role?: 'A' | 'B' }
+const start = shallowRef(props.directions?.start)
+const destination = shallowRef(props.directions?.destination)
+const mode = ref<MapMode>(props.directions?.mode ?? 'drive')
+const route = shallowRef<MapRoute>()
+const loading = ref(false)
+const failed = ref(false)
+const retries = ref(0)
+const samePoint = (a: MapPlace, b: MapPlace) => a.point[0] === b.point[0] && a.point[1] === b.point[1]
+const sameEndpoint = computed(() => start.value && destination.value && samePoint(start.value, destination.value))
+const status = computed(() => {
+  if (!start.value || !destination.value) return 'Choose a start and destination.'
+  if (sameEndpoint.value) return 'Start and destination are the same.'
+  if (loading.value) return 'Finding a route…'
+  if (failed.value) return 'Directions are temporarily unavailable.'
+  return mode.value === 'transit' ? 'No transit connection found.' : 'No route found for this mode.'
 })
 
-const emit = defineEmits<{
-  select: [place: MapPlace | null]
-  'route-change': [selection: MapRouteSelection, route: MapRoute | undefined]
-}>()
-const { setHost, width } = useElementWidth()
-const mapPattern = useId()
-const narrow = computed(() => width.value < 520)
-const mapHeight = computed(() => narrow.value ? props.mobileHeight ?? props.height : props.height)
-const surface = ref<HTMLDivElement | null>(null)
-const activeKey = ref<string | null>(null)
-let opener: HTMLButtonElement | null = null
+const frame = ref<HTMLDivElement>()
+const canvas = ref<HTMLDivElement>()
+const tooltip = ref<HTMLDivElement>()
+const tileUnavailable = ref(false)
+const zoomLevel = ref(0)
+const hovered = shallowRef<Pin>()
+const pinned = shallowRef<Pin>()
+const cursor = ref({ x: 0, y: 0 })
+const tooltipSize = ref({ width: 218, height: 110 })
+let map: L.Map | undefined
+let pinLayer: L.LayerGroup | undefined
+let routeLayer: L.LayerGroup | undefined
+let mapObserver: ResizeObserver | undefined
+let tooltipObserver: ResizeObserver | undefined
+const pinButtons = new Map<string, HTMLButtonElement>()
 
-interface Position { x: number; y: number }
-interface Camera extends Position { scale: number }
-interface Pin { key: string; place: MapPlace; role?: 'A' | 'B' }
-
-const tileSize = 256
-const maxLatitude = 85.05112878
-const defaultScale = 2 ** 13
-const fitPadding = 44
-const zoomStep = 1.5
-const lineOrder = ['water', 'rail', 'road', 'major-road', 'highway'] as const
-
-function project([longitude, latitude]: MapPoint): Position {
-  const radians = Math.max(-maxLatitude, Math.min(maxLatitude, latitude)) * Math.PI / 180
-  return {
-    x: tileSize * (longitude + 180) / 360,
-    y: tileSize * (1 - Math.asinh(Math.tan(radians)) / Math.PI) / 2,
-  }
-}
-
-function path(points: readonly MapPoint[], close = false) {
-  if (points.length < (close ? 3 : 2)) return ''
-  return points.map((point, index) => {
-    const { x, y } = project(point)
-    return `${index ? 'L' : 'M'}${x.toFixed(7)} ${y.toFixed(7)}`
-  }).join('') + (close ? 'Z' : '')
-}
-
-const areas = computed(() => props.areas.map(area => ({
-  kind: area.kind ?? 'park', d: area.rings.map(ring => path(ring, true)).join(''),
-})))
-const lines = computed(() => {
-  const groups = new Map<string, string[]>()
-  for (const line of props.lines) {
-    const kind = line.kind ?? 'road'
-    if (!groups.has(kind)) groups.set(kind, [])
-    groups.get(kind)?.push(path(line.points))
-  }
-  return lineOrder.map(kind => ({ kind, d: groups.get(kind)?.join('') ?? '' })).filter(line => line.d)
+const latLng = ([lon, lat]: MapPoint): L.LatLngTuple => [lat, lon]
+const endpoints = computed<Pin[]>(() => {
+  const pins: Pin[] = []
+  if (start.value) pins.push({ id: 'start', place: start.value, role: 'A' })
+  if (destination.value && !sameEndpoint.value) pins.push({ id: 'destination', place: destination.value, role: 'B' })
+  return pins
 })
-const selection = ref<MapRouteSelection>()
-const focusRoute = ref(false)
-watch(() => props.routePlanner?.initial, initial => {
-  selection.value = initial ? { ...initial } : undefined
-  focusRoute.value = false
-}, { immediate: true })
-const route = computed<MapRoute | undefined>(() => {
-  const planner = props.routePlanner
-  if (!planner) return props.route
-  const { startId, endId } = selection.value ?? {}
-  if (!startId || !endId || startId === endId) return
-  const start = planner.places.find(place => place.id === startId)
-  const end = planner.places.find(place => place.id === endId)
-  const option = planner.routes.find(route => route.startId === startId && route.endId === endId)
-  if (!start || !end || !option || option.points.length < 2) return
-  return {
-    ...option,
-    label: planner.label,
-    start: { ...start, point: option.points[0]! },
-    end: { ...end, point: option.points[option.points.length - 1]! },
-  }
-})
-const routePath = computed(() => route.value ? path(route.value.points) : '')
-const pins = computed<Pin[]>(() => {
-  const markers = props.markers.filter(place => !props.routePlanner || !route.value ||
-    (place.id !== selection.value?.startId && place.id !== selection.value?.endId))
-    .map(place => ({ key: `marker:${place.id}`, place }))
-  const current = route.value
-  return current ? [
-    { key: 'start', place: current.start, role: 'A' },
-    { key: 'end', place: current.end, role: 'B' },
-    ...markers,
-  ] : markers
-})
-const activePin = computed(() => pins.value.find(pin => pin.key === activeKey.value))
-
-function fitPoints(points: readonly MapPoint[], centerPoint?: MapPoint): Camera {
-  if (!points.length) return { ...project(centerPoint ?? [0, 0]), scale: centerPoint ? defaultScale : 1 }
-
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
-  for (const point of points) {
-    const { x, y } = project(point)
-    left = Math.min(left, x)
-    right = Math.max(right, x)
-    top = Math.min(top, y)
-    bottom = Math.max(bottom, y)
-  }
-  const center = centerPoint ? project(centerPoint) : { x: (left + right) / 2, y: (top + bottom) / 2 }
-  const spanX = 2 * Math.max(Math.abs(center.x - left), Math.abs(center.x - right))
-  const spanY = 2 * Math.max(Math.abs(center.y - top), Math.abs(center.y - bottom))
-  const scale = Math.min(defaultScale * 4,
-    Math.max(1, width.value - 2 * fitPadding) / spanX,
-    Math.max(1, mapHeight.value - 2 * fitPadding) / spanY,
-  )
-  return { ...center, scale: spanX || spanY ? scale : defaultScale }
-}
-
-const overview = computed<Camera>(() => {
-  if (props.center && props.zoom !== undefined) {
-    return { ...project(props.center), scale: 2 ** Math.max(0, Math.min(20, props.zoom)) }
-  }
-  const markers = props.markers.map(place => place.point)
-  const places = props.routePlanner?.places.map(place => place.point) ?? []
-  const foreground = [...markers, ...places, ...(route.value?.points ?? [])]
-  const points = props.bounds ?? (foreground.length ? foreground : [
-    ...props.areas.flatMap(area => area.rings.flat()),
-    ...props.lines.flatMap(line => line.points),
-    ...props.labels.map(label => label.point),
-  ])
-  return fitPoints(points, props.center)
-})
-const manualCamera = ref<Camera | null>(null)
-const camera = computed(() => manualCamera.value ?? (focusRoute.value && route.value ? fitPoints(route.value.points) : overview.value))
-const scale = computed(() => camera.value.scale)
-const zoomRange = computed(() => ({ min: overview.value.scale / 2, max: Math.max(defaultScale * 4, overview.value.scale * 16) }))
-const transform = computed(() => `translate(${width.value / 2} ${mapHeight.value / 2}) scale(${scale.value}) translate(${-camera.value.x} ${-camera.value.y})`)
-watch(() => [props.bounds, props.center, props.zoom, props.routePlanner?.initial], resetView)
-watch(activePin, (pin, previous) => { if (!pin && previous) select(null) })
-
-function resetView() {
-  manualCamera.value = null
-  focusRoute.value = false
-  hover.value = null
-}
-
-function changeRoute(next: MapRouteSelection) {
-  if (activeKey.value !== null) select(null, undefined, false)
-  hover.value = null
-  selection.value = next
-  manualCamera.value = null
-  focusRoute.value = true
-  emit('route-change', next, route.value)
-}
-
-function screen(point: MapPoint): Position {
-  const world = project(point)
-  return {
-    x: width.value / 2 + (world.x - camera.value.x) * scale.value,
-    y: mapHeight.value / 2 + (world.y - camera.value.y) * scale.value,
-  }
-}
-
-const visiblePins = computed(() => {
-  const positions: ((typeof pins.value)[number] & Position & { anchor: Position; leader: boolean })[] = []
-  const spacing = 26
-  const offsets = [
-    [0, 0], [spacing, 0], [-spacing, 0], [0, spacing], [0, -spacing],
-    [spacing, spacing], [spacing, -spacing], [-spacing, spacing], [-spacing, -spacing],
-  ] as const
-  const inView = ({ x, y }: Position) => x >= 18 && x <= width.value - 18 && y >= 18 && y <= mapHeight.value - 18
-  for (const pin of pins.value) {
-    const anchor = screen(pin.place.point)
-    const x = anchor.x
-    const y = anchor.y - (pin.role ? 0 : 7)
-    if (!inView({ x, y })) continue
-    const offset = offsets.find(([dx, dy]) => inView({ x: x + dx, y: y + dy }) &&
-      positions.every(other => Math.hypot(x + dx - other.x, y + dy - other.y) >= spacing))
-    const [dx, dy] = offset ?? [0, 0]
-    positions.push({ ...pin, anchor, x: x + dx, y: y + dy, leader: Boolean(dx || dy) })
-  }
-  return positions
-})
-const screenLabels = computed(() => props.labels.map(label => ({ ...label, ...screen(label.point) })))
-
-function zoomBy(factor: number, anchor = { x: width.value / 2, y: mapHeight.value / 2 }) {
-  const before = camera.value
-  const next = Math.max(zoomRange.value.min, Math.min(zoomRange.value.max, before.scale * factor))
-  const delta = 1 / before.scale - 1 / next
-  manualCamera.value = {
-    x: before.x + (anchor.x - width.value / 2) * delta,
-    y: before.y + (anchor.y - mapHeight.value / 2) * delta,
-    scale: next,
-  }
-}
-
-function onWheel(event: WheelEvent) {
-  if (!surface.value) return
-  event.preventDefault()
-  if (!event.deltaY) return
-  hover.value = null
-  const rect = surface.value.getBoundingClientRect()
-  const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1)
-  const factor = Math.exp(Math.max(-120, Math.min(120, -delta)) * 0.0025)
-  zoomBy(factor, { x: event.clientX - rect.left, y: event.clientY - rect.top })
-}
-
-onMounted(() => surface.value?.addEventListener('wheel', onWheel, { passive: false }))
-onBeforeUnmount(() => surface.value?.removeEventListener('wheel', onWheel))
-
-function pan(dx: number, dy: number) {
-  const before = camera.value
-  manualCamera.value = { x: before.x - dx / before.scale, y: before.y - dy / before.scale, scale: before.scale }
-}
-
-const drag = ref<{ id: number; x: number; y: number } | null>(null)
-function onPointerDown(event: PointerEvent) {
-  if (!surface.value || !event.isPrimary || event.button !== 0 || (event.target as Element).closest('button')) return
-  hover.value = null
-  surface.value.setPointerCapture(event.pointerId)
-  drag.value = { id: event.pointerId, x: event.clientX, y: event.clientY }
-}
-
-function onPointerMove(event: PointerEvent) {
-  const origin = drag.value
-  if (origin?.id !== event.pointerId) return
-  pan(event.clientX - origin.x, event.clientY - origin.y)
-  drag.value = { id: event.pointerId, x: event.clientX, y: event.clientY }
-}
-
-function stopDrag(event: PointerEvent) {
-  if (drag.value?.id === event.pointerId) drag.value = null
-}
-
-function onKeydown(event: KeyboardEvent) {
-  const step = 40
-  switch (event.key) {
-    case 'ArrowUp': pan(0, step); break
-    case 'ArrowDown': pan(0, -step); break
-    case 'ArrowLeft': pan(step, 0); break
-    case 'ArrowRight': pan(-step, 0); break
-    case '+':
-    case '=': zoomBy(zoomStep); break
-    case '-': zoomBy(1 / zoomStep); break
-    default: return
-  }
-  event.preventDefault()
-}
-
-function select(key: string | null, event?: MouseEvent, restoreFocus = true) {
-  hover.value = null
-  activeKey.value = activeKey.value === key ? null : key
-  const place = activePin.value?.place ?? null
-  if (place) opener = event?.currentTarget as HTMLButtonElement ?? null
-  else if (restoreFocus && opener?.isConnected) opener.focus({ preventScroll: true })
-  emit('select', place)
-}
-
-function pinName(pin: Pin) {
-  const prefix = pin.role === 'A' ? 'Route start: ' : pin.role === 'B' ? 'Route destination: ' : ''
-  const street = [pin.place.street, pin.place.houseNumber].filter(Boolean).join(' ') || pin.place.address
-  const locality = [pin.place.postcode, pin.place.city].filter(Boolean).join(' ')
-  return [prefix + pin.place.name, street, locality].filter(Boolean).join(' — ')
-}
-
-const hover = ref<(Position & { key: string }) | null>(null)
-const hoveredPin = computed(() => visiblePins.value.find(pin => pin.key === hover.value?.key))
-const hoverCard = ref<HTMLDivElement | null>(null)
-const hoverSize = ref({ width: 0, height: 0 })
-watchEffect(() => {
-  if (!hoveredPin.value || !hoverCard.value) return
-  hoverSize.value = { width: hoverCard.value.offsetWidth, height: hoverCard.value.offsetHeight }
-}, { flush: 'post' })
-
-function moveHover(key: string, event: PointerEvent) {
-  if (event.pointerType === 'touch' || drag.value || activeKey.value === key || !surface.value) return
-  const { left, top } = surface.value.getBoundingClientRect()
-  hover.value = { key, x: event.clientX - left, y: event.clientY - top }
-}
-
-const hoverStyle = computed(() => {
-  if (!hover.value) return {}
-  const { x, y } = hover.value
-  const { width: w, height: h } = hoverSize.value
+const viewHeights = computed(() => ({ '--map-height': `${props.height}px`, '--map-mobile-height': `${props.mobileHeight}px` }))
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
+const tooltipPosition = computed(() => {
+  const { x, y } = cursor.value
+  const { width: w, height: h } = tooltipSize.value
+  const width = frame.value?.clientWidth ?? 0
+  const height = frame.value?.clientHeight ?? 0
   const gap = 14
   const pad = 8
-  const right = width.value - pad - w
-  const bottom = mapHeight.value - pad - h
-  const candidates = [
-    [x + gap, y - h / 2], [x - gap - w, y - h / 2],
-    [x - w / 2, y + gap], [x - w / 2, y - gap - h],
-  ] as const
-  const [left, top] = candidates.find(([l, t]) => l >= pad && l <= right && t >= pad && t <= bottom)
-    ?? candidates[0]
-  return {
-    left: `${Math.round(Math.max(pad, Math.min(right, left)))}px`,
-    top: `${Math.round(Math.max(pad, Math.min(bottom, top)))}px`,
-    visibility: w ? 'visible' as const : 'hidden' as const,
-  }
+  const positions = [[x + gap, y - h / 2], [x - gap - w, y - h / 2], [x - w / 2, y + gap], [x - w / 2, y - gap - h]] as const
+  const found = positions.find(([left, top]) => left >= pad && top >= pad && left + w <= width - pad && top + h <= height - pad)
+  const [left, top] = found ?? [clamp(x + gap, pad, width - w - pad), clamp(y - h / 2, pad, height - h - pad)]
+  return { left: `${left}px`, top: `${top}px` }
 })
 
-function dismissDetails() {
-  hover.value = null
-  if (activeKey.value !== null) select(null)
+function pointAtCursor(event: PointerEvent, pin: Pin) {
+  if (event.pointerType === 'touch' || !frame.value) return
+  const rect = frame.value.getBoundingClientRect()
+  cursor.value = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+  hovered.value = pin
 }
+
+function dismissDetails() {
+  hovered.value = undefined
+  pinned.value = undefined
+}
+
+function buildPin(pin: Pin) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'map-pin-hit'
+  pinButtons.set(pin.id, button)
+  button.setAttribute('aria-pressed', 'false')
+  button.setAttribute('aria-label', [pin.role, pin.place.name].filter(Boolean).join(': '))
+  const symbol = document.createElement('span')
+  symbol.className = `map-pin-symbol${pin.role ? ` map-pin-${pin.role.toLowerCase()}` : ''}`
+  symbol.textContent = pin.role ?? ''
+  symbol.setAttribute('aria-hidden', 'true')
+  button.append(symbol)
+  L.DomEvent.disableClickPropagation(button)
+  button.addEventListener('pointerenter', event => pointAtCursor(event, pin))
+  button.addEventListener('pointermove', event => pointAtCursor(event, pin))
+  button.addEventListener('pointerleave', () => { if (hovered.value?.id === pin.id) hovered.value = undefined })
+  button.addEventListener('focus', () => map?.panInside(latLng(pin.place.point), { padding: [24, 28], animate: false }))
+  button.addEventListener('click', () => { pinned.value = pinned.value?.id === pin.id ? undefined : pin })
+  return L.marker(latLng(pin.place.point), {
+    keyboard: false,
+    zIndexOffset: pin.role ? 1000 : 0,
+    icon: L.divIcon({ className: 'map-pin', html: button, iconSize: [44, 44], iconAnchor: [22, 38] }),
+  })
+}
+
+function renderPins() {
+  if (!pinLayer) return
+  dismissDetails()
+  pinLayer.clearLayers()
+  pinButtons.clear()
+  const places = props.markers.filter(marker => !endpoints.value.some(pin => samePoint(marker, pin.place)))
+  for (const pin of [...places.map(place => ({ id: place.id, place })), ...endpoints.value]) buildPin(pin).addTo(pinLayer)
+}
+
+function fitView() {
+  if (!map) return
+  const points = [ ...endpoints.value.map(pin => pin.place.point), ...(route.value?.points ?? []) ]
+  if (points.length > 1 && !sameEndpoint.value) {
+    map.fitBounds(L.latLngBounds(points.map(latLng)), { padding: [48, 48], maxZoom: props.zoom ?? 16, animate: false })
+  } else if (points[0] || props.center) {
+    map.setView(latLng((points[0] ?? props.center)!), props.zoom ?? 14, { animate: false })
+  } else if (props.markers.length) {
+    map.fitBounds(L.latLngBounds(props.markers.map(place => latLng(place.point))), { padding: [48, 48], maxZoom: props.zoom ?? 15, animate: false })
+  } else {
+    map.setView([18, 0], props.zoom ?? 2, { animate: false })
+  }
+}
+
+function renderRoute(data?: MapRoute) {
+  if (!routeLayer) return
+  routeLayer.clearLayers()
+  if (!data) return
+  const points = data.points.map(latLng)
+  L.polyline(points, { color: 'var(--card)', opacity: 1, weight: 8, interactive: false, className: 'map-route-casing' }).addTo(routeLayer)
+  L.polyline(points, { color: 'var(--map-route)', opacity: 1, weight: 5, interactive: false, className: 'map-route-line' }).addTo(routeLayer)
+  fitView()
+}
+
+watch([start, destination, mode, retries], async ([from, to, travelMode], _, onCleanup) => {
+  route.value = undefined
+  failed.value = false
+  loading.value = false
+  if (!from || !to || samePoint(from, to)) return
+  const request = new AbortController()
+  onCleanup(() => request.abort())
+  loading.value = true
+  try {
+    const result = await loadRoute(travelMode, from.point, to.point, AbortSignal.any([request.signal, AbortSignal.timeout(16000)]))
+    if (!request.signal.aborted) route.value = result
+  } catch {
+    if (!request.signal.aborted) failed.value = true
+  } finally {
+    if (!request.signal.aborted) loading.value = false
+  }
+}, { immediate: Boolean(props.directions) })
+watch([endpoints, () => props.markers], () => { renderPins(); fitView() })
+watch(route, renderRoute)
+watch(pinned, (pin, previous) => {
+  if (previous) pinButtons.get(previous.id)?.setAttribute('aria-pressed', 'false')
+  if (pin) pinButtons.get(pin.id)?.setAttribute('aria-pressed', 'true')
+})
+watch(tooltip, element => {
+  tooltipObserver?.disconnect()
+  if (!element) return
+  tooltipObserver = new ResizeObserver(([entry]) => {
+    if (entry) tooltipSize.value = { width: element.offsetWidth, height: element.offsetHeight }
+  })
+  tooltipObserver.observe(element)
+})
+
+onMounted(() => {
+  if (!canvas.value) return
+  const instance = L.map(canvas.value, {
+    attributionControl: false, zoomControl: false, minZoom: 2, maxZoom: 19,
+    zoomAnimation: false, markerZoomAnimation: false, worldCopyJump: true,
+  })
+  map = instance
+  const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 })
+  let errors = 0
+  tiles.on('loading', () => { errors = 0 })
+  tiles.on('tileerror', () => { errors++ })
+  tiles.on('load', () => { tileUnavailable.value = errors > 0 })
+  tiles.addTo(instance)
+  routeLayer = L.layerGroup().addTo(instance)
+  pinLayer = L.layerGroup().addTo(instance)
+  instance.on('click', dismissDetails)
+  instance.on('movestart', () => { hovered.value = undefined })
+  instance.on('zoomend', () => { zoomLevel.value = instance.getZoom() })
+  fitView()
+  renderPins()
+  renderRoute(route.value)
+  mapObserver = new ResizeObserver(() => instance.invalidateSize({ pan: false }))
+  mapObserver.observe(canvas.value)
+})
+
+onBeforeUnmount(() => {
+  mapObserver?.disconnect()
+  tooltipObserver?.disconnect()
+  map?.remove()
+})
 </script>
 
 <template>
-  <section class="min-w-0 overflow-clip rounded-xl border border-border bg-card" :aria-label="label" @keydown.esc="dismissDetails">
-    <div :ref="setHost" class="w-full min-w-0">
-      <div
-        ref="surface"
-        class="relative w-full touch-none select-none overflow-clip bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-        :class="drag ? 'cursor-grabbing' : 'cursor-grab'"
-        :style="{ height: `${mapHeight}px` }"
-        tabindex="0"
-        aria-label="Map canvas. Use arrow keys or drag to pan. Scroll or use plus and minus to zoom."
-        @pointerdown="onPointerDown"
-        @pointermove="onPointerMove"
-        @pointerup="stopDrag"
-        @pointercancel="stopDrag"
-        @lostpointercapture="stopDrag"
-        @pointerleave="hover = null"
-        @keydown.self="onKeydown"
-      >
-        <svg :width="width" :height="mapHeight" :viewBox="`0 0 ${width} ${mapHeight}`" class="block" role="img" :aria-label="label">
-          <defs>
-            <pattern :id="mapPattern" patternUnits="userSpaceOnUse" :width="width" :height="mapHeight">
-              <g :transform="transform">
-                <path v-for="(area, index) in areas" :key="index" :d="area.d" :class="`map-area-${area.kind}`" fill-rule="evenodd" />
-                <path v-for="line in lines" :key="line.kind" :d="line.d" :class="`map-line-${line.kind}`" class="map-line" vector-effect="non-scaling-stroke" />
-                <template v-if="routePath">
-                  <path :d="routePath" class="map-line map-route-case" vector-effect="non-scaling-stroke" />
-                  <path :d="routePath" class="map-line map-route" vector-effect="non-scaling-stroke" />
-                </template>
-              </g>
-              <text v-for="(item, index) in screenLabels" :key="index" :x="item.x" :y="item.y" :class="`map-label-${item.kind ?? 'district'}`" class="map-label">{{ item.text }}</text>
-            </pattern>
-          </defs>
-          <rect :width="width" :height="mapHeight" :fill="`url(#${mapPattern})`" />
-          <template v-for="pin in visiblePins" :key="pin.key">
-            <g v-if="pin.leader" aria-hidden="true">
-              <line :x1="pin.anchor.x" :y1="pin.anchor.y" :x2="pin.x" :y2="pin.y" :class="pin.role ? 'stroke-primary' : 'stroke-muted-foreground'" stroke-width="1.5" />
-              <circle :cx="pin.anchor.x" :cy="pin.anchor.y" r="3" :class="pin.role ? 'fill-primary' : 'fill-muted-foreground'" class="stroke-card" stroke-width="1.5" />
-            </g>
-          </template>
-        </svg>
-
-        <Button
-          v-for="pin in visiblePins"
-          :key="pin.key"
-          type="button"
-          :variant="pin.role ? 'default' : 'ghost'"
-          size="icon"
-          class="absolute size-7 -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:z-10"
-          :class="pin.role ? 'border-2 border-card shadow-sm' : 'hover:bg-transparent dark:hover:bg-transparent'"
-          :style="{ left: `${pin.x}px`, top: `${pin.y}px` }"
-          :aria-label="pinName(pin)"
-          :aria-pressed="activeKey === pin.key"
-          @pointerenter="moveHover(pin.key, $event)"
-          @pointermove="moveHover(pin.key, $event)"
-          @pointerleave="hover = null"
-          @click="select(pin.key, $event)"
-        >
-          <span v-if="pin.role" class="text-xs font-bold" aria-hidden="true">{{ pin.role }}</span>
-          <MapPin v-else class="!size-6 stroke-card drop-shadow-sm" :class="activeKey === pin.key ? 'fill-primary' : 'fill-foreground'" aria-hidden="true" />
-        </Button>
-
-        <h2 v-if="mapTitle" class="pointer-events-none absolute top-3 left-3 max-w-[calc(100%_-_5rem)] rounded-md border border-border bg-card px-2.5 py-1.5 text-sm font-semibold shadow-sm">{{ mapTitle }}</h2>
-        <div class="absolute top-3 right-3 z-10 grid gap-1" role="group" aria-label="Map controls">
-          <Button type="button" variant="outline" size="icon" class="bg-card shadow-sm" aria-label="Zoom in" title="Zoom in" :disabled="scale >= zoomRange.max" @click="zoomBy(zoomStep)"><Plus aria-hidden="true" /></Button>
-          <Button type="button" variant="outline" size="icon" class="bg-card shadow-sm" aria-label="Zoom out" title="Zoom out" :disabled="scale <= zoomRange.min" @click="zoomBy(1 / zoomStep)"><Minus aria-hidden="true" /></Button>
-          <Button type="button" variant="outline" size="icon" class="bg-card shadow-sm" aria-label="Reset map view" title="Reset map view" @click="resetView"><Locate aria-hidden="true" /></Button>
-        </div>
-
-        <div v-if="activePin" class="absolute inset-x-2 bottom-2 z-10 flex w-fit max-w-[calc(100%_-_1rem)] items-start gap-2 rounded-lg border border-border bg-card p-2 pl-3 shadow-sm">
-          <div class="min-w-0" role="status"><MapPlaceDetails :place="activePin.place" :role="activePin.role" /></div>
-          <Button type="button" variant="ghost" size="icon-xs" aria-label="Close map details" title="Close map details" @click="select(null)"><X aria-hidden="true" /></Button>
-        </div>
-        <div
-          v-if="hoveredPin"
-          ref="hoverCard"
-          class="pointer-events-none absolute z-20 w-56 max-w-[calc(100%_-_1rem)] rounded-lg border border-border bg-card p-2.5 shadow-md"
-          :style="hoverStyle"
-          role="tooltip"
-        >
-          <MapPlaceDetails :place="hoveredPin.place" :role="hoveredPin.role" />
-        </div>
+  <section class="map-view min-w-0 rounded-xl border border-border bg-card text-card-foreground" :aria-label="label">
+    <div ref="frame" class="map-frame relative isolate overflow-clip rounded-t-[inherit] bg-muted" :style="viewHeights" @pointerleave="hovered = undefined" @keydown.esc="dismissDetails">
+      <div ref="canvas" class="map-canvas absolute inset-0 z-0 !bg-muted" :aria-label="label" />
+      <h2 class="hw-title pointer-events-none absolute top-2.5 left-2.5 z-10 rounded-md border border-border bg-card px-2.5 py-1 text-card-foreground">{{ mapTitle }}</h2>
+      <div class="absolute top-2.5 right-2.5 z-10 grid divide-y divide-border rounded-md border border-border bg-card text-card-foreground shadow-sm">
+        <Button type="button" variant="ghost" size="icon" class="size-11" aria-label="Zoom in" title="Zoom in" :disabled="zoomLevel >= 19" @click="map?.zoomIn()"><Plus aria-hidden="true" /></Button>
+        <Button type="button" variant="ghost" size="icon" class="size-11" aria-label="Zoom out" title="Zoom out" :disabled="zoomLevel <= 2" @click="map?.zoomOut()"><Minus aria-hidden="true" /></Button>
+        <Button type="button" variant="ghost" size="icon" class="size-11" aria-label="Reset map view" title="Reset map view" @click="fitView"><LocateFixed aria-hidden="true" /></Button>
+      </div>
+      <p v-if="tileUnavailable" class="pointer-events-none absolute bottom-2.5 left-2.5 z-10 rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground" role="status">Some map tiles are unavailable.</p>
+      <div v-if="pinned" class="absolute bottom-9 left-2.5 z-20 w-60 max-w-[calc(100%-1.25rem)] rounded-md border border-border bg-popover p-2.5 pr-12 shadow-md" aria-live="polite">
+        <MapPlaceDetails :place="pinned.place" :role="pinned.role" />
+        <Button type="button" variant="ghost" size="icon" class="absolute top-0 right-0 size-11" aria-label="Close place details" @click="pinned = undefined"><X aria-hidden="true" /></Button>
+      </div>
+      <div v-if="hovered && !pinned" ref="tooltip" class="pointer-events-none absolute z-30 w-[218px] max-w-[calc(100%-1rem)] rounded-md border border-border bg-popover p-2.5 shadow-md"
+        :style="tooltipPosition" role="tooltip">
+        <MapPlaceDetails :place="hovered.place" :role="hovered.role" />
       </div>
     </div>
-
-    <MapDirections v-if="route || routePlanner" :route="route" :selection="selection" :places="routePlanner?.places" :narrow="narrow" @update:selection="changeRoute" />
-    <div v-if="markers.length || attribution || $slots.legend" class="flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5 border-t border-border px-2 py-1 text-[11px] leading-snug text-muted-foreground">
-      <span><slot name="legend">{{ markers.length ? `${markers.length} ${markers.length === 1 ? 'location' : 'locations'}` : '' }}</slot></span>
-      <span v-if="attribution">{{ attribution }}</span>
-    </div>
+    <MapDirections v-if="directions" v-model:start="start" v-model:destination="destination" v-model:mode="mode"
+      :route="route" :status="status" :failed="failed" :loading="loading" @retry="retries++" />
+    <footer class="flex min-h-6 justify-between gap-2 border-t border-border px-3 py-1 text-[10px] leading-tight text-muted-foreground">
+      <span><a href="https://www.openstreetmap.org/copyright" class="hover:underline focus-visible:underline" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a><span v-if="directions"> · OSRM · Transitous</span></span>
+      <span v-if="markers.length" class="shrink-0">{{ markers.length }} saved {{ markers.length === 1 ? 'place' : 'places' }}</span>
+    </footer>
   </section>
 </template>
 
 <style scoped>
-.map-area-water { fill: color-mix(in oklab, var(--h-acc) 25%, var(--h-panel)); }
-.map-area-park { fill: color-mix(in oklab, var(--h-acc) 9%, var(--h-subtle)); }
-.map-line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.map-line-water { stroke: var(--h-acc); stroke-width: 2; stroke-opacity: 0.32; }
-.map-line-rail { stroke: var(--h-mut); stroke-width: 0.8; stroke-opacity: 0.65; stroke-dasharray: 2 3; }
-.map-line-road { stroke: var(--h-mut); stroke-width: 0.75; stroke-opacity: 0.43; }
-.map-line-major-road { stroke: var(--h-mut); stroke-width: 1.1; stroke-opacity: 0.6; }
-.map-line-highway { stroke: var(--h-mut); stroke-width: 1.65; stroke-opacity: 0.8; }
-.map-route-case { stroke: var(--h-panel); stroke-width: 8; }
-.map-route { stroke: var(--h-acc); stroke-width: 5; }
-.map-label { fill: var(--h-fg); stroke: var(--h-panel); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; text-anchor: middle; font-size: 11px; font-weight: 500; }
-.map-label-place { font-size: 15px; font-weight: 700; }
-.map-label-water { fill: var(--h-acc); font-style: italic; }
+.map-view { --map-route: oklch(0.52 0.18 252); }
+.map-frame { height: var(--map-mobile-height); }
+@container (min-width: 620px) { .map-frame { height: var(--map-height); } }
+.map-canvas { overflow: clip; }
+.map-canvas :deep(.leaflet-marker-icon) { background: none; border: 0; }
+.map-canvas :deep(.map-pin-hit) {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: end center;
+  padding-bottom: 6px;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+}
+.map-canvas :deep(.map-pin-symbol) {
+  display: grid;
+  width: 17px;
+  height: 17px;
+  place-items: center;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--foreground);
+  color: var(--background);
+  box-shadow: 0 1px 3px oklch(0 0 0 / 35%);
+  font: 700 12px/1 system-ui;
+  transform-origin: bottom center;
+  transition: scale 130ms ease;
+}
+.map-canvas :deep(.map-pin-a), .map-canvas :deep(.map-pin-b) { width: 27px; height: 27px; }
+.map-canvas :deep(.map-pin-b) { background: var(--map-route); color: oklch(0.99 0 0); }
+.map-canvas :deep(.map-pin-hit:hover .map-pin-symbol), .map-canvas :deep(.map-pin-hit:active .map-pin-symbol), .map-canvas :deep(.map-pin-hit[aria-pressed=true] .map-pin-symbol) { scale: 0.88; }
+.map-canvas :deep(.map-pin-hit:focus-visible) { outline: none; }
+.map-canvas :deep(.map-pin-hit:focus-visible .map-pin-symbol) { outline: 2px solid var(--ring); outline-offset: 2px; }
 </style>

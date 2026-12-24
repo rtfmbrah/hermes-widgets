@@ -1,21 +1,5 @@
 export type MapPoint = readonly [longitude: number, latitude: number]
-export type MapBounds = readonly [southwest: MapPoint, northeast: MapPoint]
-
-export interface MapArea {
-  rings: readonly (readonly MapPoint[])[]
-  kind?: 'water' | 'park'
-}
-
-export interface MapLine {
-  points: readonly MapPoint[]
-  kind?: 'road' | 'major-road' | 'highway' | 'rail' | 'water'
-}
-
-export interface MapLabel {
-  point: MapPoint
-  text: string
-  kind?: 'place' | 'district' | 'water'
-}
+export type MapMode = 'drive' | 'bike' | 'walk' | 'transit'
 
 export interface MapPlace {
   point: MapPoint
@@ -36,27 +20,13 @@ export interface MapMarker extends MapPlace {
 
 export interface MapRoute {
   points: readonly MapPoint[]
-  start: MapPlace
-  end: MapPlace
   distanceMeters?: number
-  durationSeconds?: number
-  label?: string
-}
-
-export interface MapRouteSelection {
-  startId: string
-  endId: string
-}
-
-export interface MapRouteOption extends MapRouteSelection {
-  points: readonly MapPoint[]
-  distanceMeters: number
   durationSeconds: number
+  transitLines?: readonly string[]
 }
 
-export interface MapRoutePlanner {
-  places: readonly MapMarker[]
-  routes: readonly MapRouteOption[]
-  initial: MapRouteSelection
-  label?: string
+export interface MapDirectionsOptions {
+  start?: MapPlace
+  destination?: MapPlace
+  mode?: MapMode
 }
