@@ -6,10 +6,20 @@ Run isolated with: python3 -I make-montage.py <check-out-dir>
 
 from __future__ import annotations
 
+import json
+import math
 import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw
+
+
+def crop_to_widget(image: Image.Image, view: str, report: dict) -> Image.Image:
+    height = (report.get("metrics", {}).get(view, {}).get("root", {}) or {}).get("h")
+    if not height:
+        return image
+    limit = min(image.height, math.ceil(float(height)) + 2)
+    return image.crop((0, 0, image.width, limit))
 
 
 def main() -> int:
@@ -18,8 +28,10 @@ def main() -> int:
     if not (desktop.is_file() and mobile.is_file()):
         print(f"make-montage: screenshots missing in {out_dir}", file=sys.stderr)
         return 2
-    left = Image.open(desktop).convert("RGB")
-    right = Image.open(mobile).convert("RGB")
+    report_path = out_dir / "report.json"
+    report = json.loads(report_path.read_text()) if report_path.is_file() else {}
+    left = crop_to_widget(Image.open(desktop).convert("RGB"), "desktop", report)
+    right = crop_to_widget(Image.open(mobile).convert("RGB"), "mobile", report)
     pad, header = 16, 24
     width = left.width + pad + right.width + pad * 2
     height = max(left.height, right.height) + header + pad

@@ -6,9 +6,9 @@ Quick picks for one-off chat widgets built from the local `~/.hermes/widget-lib`
 
 - Root element `<div class="hw-scope hw-widget">`; header `.hw-title` + one `.hw-lead`; no extra hero sections.
 - Semantic tokens only: `text-foreground`, `text-muted-foreground`, `bg-card`, `bg-secondary`, `border-border`, `bg-primary`. No literal white/black backgrounds, no `bg-white`/`bg-black`, no decorative gradients, no external fonts/CDNs/URLs.
-- Layout with flex/grid and container queries, never viewport breakpoints; must fit 360 px. Budgets enforced by the check: desktop ≤ 450 px, mobile ≤ 600 px (compact target 380 px). Keep one idea per widget.
+- Layout with flex/grid and container queries, never viewport breakpoints; must fit 360 px. Budgets enforced by the check: desktop ≤ 450 px, mobile ≤ 600 px (compact target 380 px). Keep one idea per widget. Start mobile-first: stacked cards add up fast at 390 px — use one-line title + note rows, pack 2-column chip grids, and don't nest three padded boxes in a column; 550+ px mobile means you need to cut before building. `<style scoped>` is a sibling block after `</template>`, never inside the template (Vue compiler rejects side-effect tags).
 - All code, identifiers and comments in English. Visible chat copy follows the conversation language.
-- Build and verify in one call: `python3 ~/.hermes/widget-lib/scripts/make-widget.py ~/.hermes/cache/scratch/derived/<slug> <slug>`. On PASS inspect `~/.hermes/cache/widget-checks/<slug>/montage.png` with one vision call.
+- Build and verify in one call: `python3 ~/.hermes/widget-lib/scripts/make-widget.py ~/.hermes/cache/scratch/derived/<slug> <slug>`. On PASS `montage.png` is cropped to the two widget boxes (not the empty viewport); inspect it with one vision call asking for a short verdict (up to three concrete defects), not a full description.
 
 ## Recipe table
 
