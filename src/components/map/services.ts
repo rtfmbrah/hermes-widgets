@@ -5,6 +5,7 @@ interface PhotonFeature {
   properties?: {
     osm_type?: string
     osm_id?: number
+    osm_value?: string
     name?: string
     street?: string
     housenumber?: string
@@ -18,13 +19,16 @@ interface PhotonFeature {
 
 const addressCache = new Map<string, MapMarker[]>()
 const resultLimit = 5
+const multiResultLimit = 20
+const nearbyRadiusKm = 55
+const earthRadiusKm = 6371
 const cacheLimit = 100
 
 function photonPlace(feature: PhotonFeature): MapMarker[] {
   const [lon, lat] = feature.geometry?.coordinates ?? []
   if (feature.geometry?.type !== 'Point' || typeof lon !== 'number' || typeof lat !== 'number'
     || !Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90) return []
-  const { osm_type, osm_id, name, street, housenumber, postcode, city, district, state, country } = feature.properties ?? {}
+  const { osm_type, osm_id, osm_value, name, street, housenumber, postcode, city, district, state, country } = feature.properties ?? {}
   const streetAddress = [street, housenumber].filter(Boolean).join(' ')
   const locality = [postcode, city ?? district ?? state].filter(Boolean).join(' ')
   const title = name || streetAddress || city || district || state || country
@@ -33,23 +37,28 @@ function photonPlace(feature: PhotonFeature): MapMarker[] {
     .filter(part => part && part !== title).join(', ')
   return [{
     id: osm_type && osm_id !== undefined ? `${osm_type}:${osm_id}` : `${lon},${lat}:${title}`,
+    ...(osm_value && { category: osm_value }),
     point: [lon, lat], name: title, street, address, houseNumber: housenumber, postcode, city, district,
   }]
 }
 
-export async function searchPlaces(query: string, signal: AbortSignal): Promise<MapMarker[]> {
+export async function searchPlaces(query: string, signal: AbortSignal, center?: MapPoint, limit = resultLimit): Promise<MapMarker[]> {
   signal.throwIfAborted()
   const text = query.trim()
   if (text.length < 2) return []
-  const key = text.toLowerCase()
+  const key = JSON.stringify([text.toLowerCase(), limit, center?.map(value => value.toFixed(3))])
   const cached = addressCache.get(key)
   if (cached) return cached
-  const params = new URLSearchParams({ q: text, limit: String(resultLimit), lang: 'en' })
+  const params = new URLSearchParams({ q: text, limit: String(limit), lang: 'en' })
+  if (center) {
+    params.set('lon', center[0].toFixed(3))
+    params.set('lat', center[1].toFixed(3))
+  }
   const response = await fetch(`https://photon.komoot.io/api/?${params}`, { signal })
   if (!response.ok) throw new Error('Address search failed')
   const data = await response.json() as { features: PhotonFeature[] }
   signal.throwIfAborted()
-  const matches = data.features.slice(0, resultLimit).flatMap(photonPlace)
+  const matches = data.features.slice(0, limit).flatMap(photonPlace)
   const results = [...new Map(matches.map(result => [result.id, result])).values()]
   if (addressCache.size >= cacheLimit) {
     const oldest = addressCache.keys().next().value
@@ -57,6 +66,45 @@ export async function searchPlaces(query: string, signal: AbortSignal): Promise<
   }
   addressCache.set(key, results)
   return results
+}
+
+function normalizedName(name: string) {
+  return name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+}
+
+function distanceKm([lon, lat]: MapPoint, [otherLon, otherLat]: MapPoint) {
+  const radians = Math.PI / 180
+  const halfChord = Math.sin((otherLat - lat) * radians / 2) ** 2
+    + Math.cos(lat * radians) * Math.cos(otherLat * radians) * Math.sin((otherLon - lon) * radians / 2) ** 2
+  return 2 * earthRadiusKm * Math.asin(Math.sqrt(Math.min(1, halfChord)))
+}
+
+export function matchNearbyPlaces(query: string, center: MapPoint, candidates: MapMarker[], selected?: MapMarker) {
+  const name = normalizedName(query)
+  const results = selected ? [selected] : []
+  const ids = new Set(results.map(place => place.id))
+  const coordinates = new Set(results.map(place => place.point.join(',')))
+  for (const candidate of candidates) {
+    const title = normalizedName(candidate.name)
+    const category = candidate.category && normalizedName(candidate.category)
+    if (!name || (title !== name
+      && (selected || !category || (name !== category && name !== `${category}s`)))) continue
+    if (distanceKm(center, candidate.point) > nearbyRadiusKm) continue
+    const coordinate = candidate.point.join(',')
+    if (ids.has(candidate.id) || coordinates.has(coordinate)) continue
+    ids.add(candidate.id)
+    coordinates.add(coordinate)
+    results.push(candidate)
+  }
+  return results
+}
+
+export async function resolvePlaces(query: string, center: MapPoint, signal: AbortSignal, selected?: MapMarker) {
+  const name = selected?.name ?? query
+  const nearby = selected?.point ?? center
+  const candidates = await searchPlaces(name, signal, nearby, multiResultLimit)
+  const matches = matchNearbyPlaces(name, nearby, candidates, selected)
+  return matches.length ? matches : candidates.slice(0, 1)
 }
 
 export function decodePolyline(encoded: string, precision: number): MapPoint[] {

@@ -99,6 +99,8 @@ Exports land in `dist/widgets/<slug>.html`. The showcase runs at `http://localho
 | Showcase shell and layout | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
 | Single-file export script | `scripts/export-widget.mjs` |
 
+**Live map:** Use `MapView` with pre-resolved `places: MapPlace[]` and optional `placesLabel` for generated nearby recommendations. `MapDemo` opens on 11 real restaurants near Cologne; omitting the prop starts Explore empty. Do not fetch places at mount. Photon supports grouped nearby results (select a suggestion or submit the raw query); multiple matches stay on the map until the reader selects a pin. Explore, results, focus, route and endpoint details share one bottom card. The map-only height transition fits the contents while panels cross-fade; skip both animations with reduced motion. Pins use 36/40 px symbols and 52 px hit targets. For the tall demo use `--desktop-max-height 890 --mobile-max-height 840 --allow-network --no-cache`. See [interactive maps](references/interactive-maps.md).
+
 Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `DijkstraDemo`, `StateMachineDemo`, `PipelineDemo`, `MemoryDemo`, `FlashcardsDemo`, `GanttDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `MapDemo`, `HtmlViewDemo`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`, `MoleculeDemo`.
 
 ## Add or change a library widget

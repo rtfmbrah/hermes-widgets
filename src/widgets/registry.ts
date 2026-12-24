@@ -219,8 +219,8 @@ export const widgets: WidgetEntry[] = [
   },
   {
     slug: 'map-demo',
-    title: 'Explore Map',
-    lead: 'Find a place, then plan a route by car, bike, foot or transit',
+    title: 'Explore Cologne',
+    lead: 'Browse restaurants, find nearby places, or plan a route by car, bike, foot or transit',
     group: 'Templates & Canvases',
     component: MapDemo,
   },

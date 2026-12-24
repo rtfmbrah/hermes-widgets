@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import MapAddressField from './MapAddressField.vue'
 import type { MapMode, MapPlace, MapRoute } from './types'
 
-const props = defineProps<{ route?: MapRoute; status: string; failed: boolean; loading: boolean; suggestionLimit?: number }>()
+const props = defineProps<{ route?: MapRoute; status: string; failed: boolean; loading: boolean; suggestionLimit?: number; suggestionTarget?: HTMLElement }>()
 const emit = defineEmits<{ retry: []; close: [] }>()
 const start = defineModel<MapPlace | undefined>('start')
 const destination = defineModel<MapPlace | undefined>('destination')
@@ -51,8 +51,8 @@ function swap() {
       <Button type="button" variant="ghost" size="icon" class="size-11" aria-label="Close route planner" @click="emit('close')"><X aria-hidden="true" /></Button>
     </div>
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_44px] items-center gap-1.5 @min-[620px]:grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)]">
-      <MapAddressField v-model="start" label="Starting point" placeholder="Starting point" badge="A" :limit="suggestionLimit" class="col-start-1 row-start-1" />
-      <MapAddressField v-model="destination" label="Destination" placeholder="Destination" badge="B" :limit="suggestionLimit" class="col-start-1 row-start-2 @min-[620px]:col-start-3 @min-[620px]:row-start-1" />
+      <MapAddressField v-model="start" label="Starting point" placeholder="Starting point" badge="A" :limit="suggestionLimit" :suggestion-target="suggestionTarget" class="col-start-1 row-start-1" />
+      <MapAddressField v-model="destination" label="Destination" placeholder="Destination" badge="B" :limit="suggestionLimit" :suggestion-target="suggestionTarget" class="col-start-1 row-start-2 @min-[620px]:col-start-3 @min-[620px]:row-start-1" />
       <Button type="button" variant="outline" size="icon" class="col-start-2 row-span-2 row-start-1 size-11 @min-[620px]:row-span-1"
         aria-label="Swap start and destination" title="Swap start and destination" :disabled="!start || !destination" @click="swap">
         <ArrowDownUp class="@min-[620px]:hidden" aria-hidden="true" />
@@ -78,7 +78,7 @@ function swap() {
               </p>
             </template>
             <p v-else class="flex items-center gap-2 text-sm text-muted-foreground">
-              <LoaderCircle v-if="loading" class="size-4 shrink-0 animate-spin" aria-hidden="true" />{{ status }}
+              <LoaderCircle v-if="loading" class="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />{{ status }}
             </p>
           </div>
           <Button v-if="failed" type="button" variant="outline" class="h-11" @click="emit('retry')">Retry</Button>
@@ -90,4 +90,5 @@ function swap() {
 
 <style scoped>
 .map-mode-indicator { transition: transform 200ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .map-mode-indicator { transition: none; } }
 </style>

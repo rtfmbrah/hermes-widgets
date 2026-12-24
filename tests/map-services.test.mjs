@@ -43,6 +43,24 @@ test('does not request short queries or reuse a result after abort', async t => 
   assert.equal(fetch.mock.callCount(), 0)
 })
 
+test('keeps the selected place, nearby normalized name matches and unique locations', async () => {
+  const { matchNearbyPlaces } = await import('../src/components/map/services.ts')
+  const selected = { id: 'selection', name: 'Burger–King', point: [6.95, 50.94] }
+  const branch = { id: 'branch', name: 'Burger King', point: [7.03, 50.96] }
+  const candidates = [
+    { ...selected, id: 'duplicate-coordinates' },
+    branch,
+    { ...branch, point: [7.04, 50.96] },
+    { id: 'partial-word', name: 'Burger Kingdom', point: [7.08, 50.91] },
+    { id: 'landmark-annex', name: 'Burger King Express', point: [7.06, 50.93] },
+    { id: 'distant', name: 'Burger King', point: [13.3, 52.51] },
+    { id: 'unrelated', name: 'King Burger', point: [6.95, 50.92] },
+  ]
+  assert.deepEqual(matchNearbyPlaces(' Burger King ', selected.point, candidates, selected), [selected, branch])
+  assert.deepEqual(matchNearbyPlaces('restaurant', selected.point, [{ ...branch, category: 'restaurant' }]),
+    [{ ...branch, category: 'restaurant' }])
+})
+
 test('requires two distinct selected places before routing', () => {
   const start = { name: 'Start', point: [6.9, 50.9] }
   const destination = { name: 'Destination', point: [7, 51] }

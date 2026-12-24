@@ -16,6 +16,7 @@ export interface MapPlace {
 
 export interface MapMarker extends MapPlace {
   id: string
+  category?: string
 }
 
 export interface MapRoute {

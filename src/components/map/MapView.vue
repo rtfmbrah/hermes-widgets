@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { Route, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -17,13 +17,18 @@ const props = withDefaults(defineProps<{
   height?: number
   mobileHeight?: number
   label?: string
-}>(), { center: () => [6.9569, 50.9413], zoom: 13, height: 420, mobileHeight: 360, label: 'Interactive map' })
+  places?: MapPlace[]
+  placesLabel?: string
+}>(), { center: () => [6.9569, 50.9413], zoom: 13, height: 420, mobileHeight: 360, label: 'Interactive map', places: () => [] })
 
-const frame = ref<HTMLElement>()
 const map = ref<InstanceType<typeof MapCanvas>>()
-const sheets = ref<HTMLDivElement>()
-const explored = shallowRef<MapPlace>()
-const focused = shallowRef<MapPlace>()
+const content = ref<HTMLDivElement>()
+const suggestions = ref<HTMLDivElement>()
+const sheetHeight = ref<number>()
+const searchPlace = shallowRef<MapPlace>()
+const results = shallowRef<MapPlace[]>([...props.places])
+const generated = ref(results.value.length > 0)
+const focused = shallowRef<MapPlace | null>(null)
 const planning = ref(false)
 const inspected = shallowRef<MapPinData>()
 const start = shallowRef<MapPlace>()
@@ -33,16 +38,23 @@ const route = shallowRef<MapRoute>()
 const loading = ref(false)
 const failed = ref(false)
 const retries = ref(0)
-const view = computed(() => planning.value ? 'route' : focused.value ? 'focus' : 'explore')
+let observer: ResizeObserver | undefined
+const view = computed(() => inspected.value ? 'endpoint' : planning.value ? 'route'
+  : focused.value ? 'focus' : results.value.length ? 'results' : 'explore')
+const summary = computed(() => (generated.value && props.placesLabel)
+  || `${results.value.length} ${results.value.length === 1 ? 'place' : 'places'}`)
 const endpoints = computed(() => routeEndpoints(start.value, destination.value))
 const sameEndpoint = computed(() => start.value && destination.value && !endpoints.value)
+const placePins = computed(() => results.value.map((place, index) => ({ id: `place-${index}`, place })))
 const pins = computed<MapPinData[]>(() => {
-  if (!planning.value) return focused.value ? [{ id: 'place', place: focused.value }] : []
+  if (!planning.value) return placePins.value
   const markers: MapPinData[] = []
   if (start.value) markers.push({ id: 'start', place: start.value, role: 'A' })
   if (destination.value && !sameEndpoint.value) markers.push({ id: 'destination', place: destination.value, role: 'B' })
   return markers
 })
+const activePin = computed(() => inspected.value?.id ?? (!planning.value && focused.value
+  ? placePins.value.find(pin => pin.place === focused.value)?.id : undefined))
 const status = computed(() => {
   if (!start.value && !destination.value) return 'Choose a start and destination.'
   if (!start.value) return 'Choose a starting point.'
@@ -52,24 +64,44 @@ const status = computed(() => {
   if (failed.value) return 'Directions are temporarily unavailable.'
   return mode.value === 'transit' ? 'No transit connection found.' : 'No route found for this mode.'
 })
-const suggestionLimit = computed(() => Math.min(props.height, props.mobileHeight) < 460 ? 3 : undefined)
+const suggestionLimit = computed(() => Math.min(props.height, props.mobileHeight) < 460 ? 2 : undefined)
 const viewHeights = computed(() => ({ '--map-height': `${props.height}px`, '--map-mobile-height': `${props.mobileHeight}px` }))
 
 async function focusControl(selector: string) {
   await nextTick()
-  sheets.value?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })
+  for (const element of content.value?.querySelectorAll<HTMLElement>(selector) ?? []) {
+    if (element.closest('[inert]')) continue
+    element.focus({ preventScroll: true })
+    break
+  }
+}
+
+function deactivate(element: Element) {
+  element.setAttribute('inert', '')
+}
+
+function searchCenter() {
+  return map.value?.centerPoint() ?? props.center
 }
 
 function focusPlace(place: MapPlace) {
-  const entering = !focused.value
+  if (focused.value === place) fitView()
   focused.value = place
-  explored.value = place
-  if (entering) void focusControl('[data-focus-sheet]')
+  searchPlace.value = place
+  void focusControl('[data-focus-content]')
+}
+
+function showResults(places: MapPlace[]) {
+  generated.value = false
+  results.value = places
+  focused.value = null
+  if (places.length === 1 && places[0]) focusPlace(places[0])
 }
 
 function clearFocus() {
-  focused.value = undefined
-  explored.value = undefined
+  focused.value = null
+  searchPlace.value = undefined
+  if (!generated.value && results.value.length === 1) results.value = []
   void focusControl('input[aria-label="Place search"]')
 }
 
@@ -85,17 +117,16 @@ function closePlanner() {
   planning.value = false
   start.value = undefined
   destination.value = undefined
-  explored.value = focused.value
+  searchPlace.value = focused.value ?? undefined
   void focusControl('[data-plan-route]')
 }
 
 function selectPin(pin: MapPinData) {
   if (planning.value) {
     inspected.value = pin
-    void focusControl('[data-place-overlay]')
+    void focusControl('[data-endpoint-details]')
   } else {
     focusPlace(pin.place)
-    fitView()
   }
 }
 
@@ -115,14 +146,24 @@ function onEscape(event: KeyboardEvent) {
   event.preventDefault()
 }
 
-function fitView() {
-  if (!frame.value || !sheets.value) return
-  const active = inspected.value ? frame.value.querySelector<HTMLElement>('[data-place-overlay]') : sheets.value
-  const covered = active ? frame.value.clientHeight - active.offsetTop : 0
-  const points = inspected.value ? [inspected.value.place.point]
-    : [...pins.value.map(pin => pin.place.point), ...(route.value?.points ?? [])]
-  map.value?.fit(points, covered)
+function measureSheet() {
+  if (content.value) sheetHeight.value = content.value.offsetHeight
 }
+
+function fitView() {
+  measureSheet()
+  const selected = inspected.value?.place ?? (!planning.value ? focused.value : null)
+  const points = selected ? [selected.point] : [...pins.value.map(pin => pin.place.point), ...(route.value?.points ?? [])]
+  map.value?.fit(points, (sheetHeight.value ?? 0) + 1)
+}
+
+onMounted(() => {
+  fitView()
+  if (!content.value) return
+  observer = new ResizeObserver(measureSheet)
+  observer.observe(content.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
 
 watch([planning, endpoints, mode, retries], async ([enabled, points, travelMode], _, onCleanup) => {
   route.value = undefined
@@ -142,58 +183,57 @@ watch([planning, endpoints, mode, retries], async ([enabled, points, travelMode]
   }
 })
 
-watch([pins, inspected, route], ([nextPins, details, nextRoute], [previousPins, previousDetails, previousRoute]) => {
-  if (details !== previousDetails || (!details && (nextPins !== previousPins || nextRoute))) fitView()
+watch([pins, focused, inspected, route], ([, , , nextRoute], [, , , previousRoute]) => {
+  fitView()
   if (nextRoute !== previousRoute) map.value?.drawRoute(nextRoute, endpoints.value)
 }, { flush: 'post' })
 </script>
 
 <template>
-  <section ref="frame" class="map-frame relative isolate min-w-0 overflow-hidden rounded-[10px] border border-border bg-card"
+  <section class="map-frame relative isolate min-w-0 overflow-hidden rounded-[10px] border border-border bg-card"
     :style="viewHeights" :data-map-view="view" :aria-label="label" @keydown.esc="onEscape">
-    <MapCanvas ref="map" :label="label" :center="center" :zoom="zoom" :pins="pins" :active-pin="inspected?.id ?? (focused && !planning ? 'place' : undefined)"
+    <MapCanvas ref="map" :label="label" :center="center" :zoom="zoom" :pins="pins" :active-pin="activePin"
       @select="selectPin" @reset="fitView" />
 
-    <div ref="sheets" class="map-sheets pointer-events-none absolute inset-x-0 bottom-0 z-20 grid">
-      <Transition name="map-sheet">
-        <Card v-if="!planning" :key="view" data-focus-sheet :tabindex="focused ? -1 : undefined"
-          :class="focused
-            ? 'pointer-events-auto col-start-1 row-start-1 grid w-full min-w-0 overflow-hidden rounded-t-xl rounded-b-none border-0 border-t border-border bg-card p-0 shadow-sm ring-0 outline-none'
-            : 'pointer-events-auto col-start-1 row-start-1 mx-auto mb-4 grid w-[calc(100%-1.25rem)] max-w-xl min-w-0 overflow-visible rounded-lg border border-border bg-card p-2.5 shadow-sm ring-0'">
-          <div :class="focused ? 'mx-auto grid w-full max-w-xl gap-2 px-2.5 py-3' : 'min-w-0'">
-            <MapAddressField v-model="explored" label="Place search" placeholder="Search addresses or places" :limit="suggestionLimit" @select="focusPlace">
-              <template v-if="focused" #action>
-                <Button type="button" variant="ghost" size="icon" class="absolute top-0 right-0 size-11 text-muted-foreground"
-                  aria-label="Clear place focus" title="Clear focus" @click="clearFocus"><X aria-hidden="true" /></Button>
-              </template>
-            </MapAddressField>
-            <template v-if="focused">
-              <Separator />
-              <div class="flex min-w-0 flex-wrap items-center justify-between gap-2 px-0.5 pb-0.5">
-                <MapPlaceDetails class="min-w-0 flex-[1_1_10rem]" :place="focused" />
-                <Button type="button" class="h-11 shrink-0 px-3" data-plan-route @click="openPlanner"><Route aria-hidden="true" />Route</Button>
+    <div class="map-dock absolute inset-x-0 bottom-0 z-20">
+      <Card data-map-sheet class="map-sheet min-w-0 overflow-hidden rounded-t-xl rounded-b-none border-0 border-t border-border bg-card p-0 shadow-sm ring-0"
+        :style="{ height: sheetHeight === undefined ? undefined : `${sheetHeight}px` }">
+        <div ref="content" class="relative w-full min-w-0 shrink-0">
+          <Transition name="map-content" @before-leave="deactivate">
+            <div v-if="!planning" key="search" class="map-panel grid min-w-0 gap-2 px-2.5 py-3">
+              <MapAddressField v-model="searchPlace" label="Place search" placeholder="Search addresses or places"
+                :search-center="searchCenter" :limit="suggestionLimit" :suggestion-target="suggestions" @results="showResults">
+                <template v-if="focused" #action="{ clear }">
+                  <Button type="button" variant="ghost" size="icon" class="absolute top-0 right-0 size-11 text-muted-foreground"
+                    aria-label="Clear place focus" title="Clear focus" @click="clear(); clearFocus()"><X aria-hidden="true" /></Button>
+                </template>
+              </MapAddressField>
+              <div class="relative min-w-0">
+                <Transition name="map-content" @before-leave="deactivate">
+                  <div v-if="focused" :key="activePin" data-focus-content tabindex="-1" class="map-panel grid min-w-0 gap-2 outline-none">
+                    <Separator />
+                    <div class="flex min-w-0 flex-wrap items-center justify-between gap-2 px-0.5 pb-0.5">
+                      <MapPlaceDetails class="min-w-0 flex-[1_1_10rem]" :place="focused" />
+                      <Button type="button" class="h-11 shrink-0 px-3" data-plan-route @click="openPlanner"><Route aria-hidden="true" />Route</Button>
+                    </div>
+                  </div>
+                  <p v-else-if="results.length" key="results" class="map-panel px-0.5 text-[13px] text-muted-foreground" role="status">{{ summary }}</p>
+                </Transition>
               </div>
-            </template>
-          </div>
-        </Card>
-        <Card v-else-if="!inspected" key="route" data-route-sheet
-          class="pointer-events-auto col-start-1 row-start-1 grid w-full min-w-0 overflow-hidden rounded-t-xl rounded-b-none border-0 border-t border-border bg-card p-0 shadow-sm ring-0">
-          <div class="mx-auto w-full max-w-xl px-2.5 py-3">
-            <MapDirections v-model:start="start" v-model:destination="destination" v-model:mode="mode"
-              :route="route" :status="status" :failed="failed" :loading="loading" :suggestion-limit="suggestionLimit" @retry="retries++" @close="closePlanner" />
-          </div>
-        </Card>
-      </Transition>
-    </div>
-
-    <Transition name="map-sheet">
-      <Card v-if="inspected" data-place-overlay tabindex="-1" class="pointer-events-auto absolute inset-x-0 bottom-0 z-30 w-full min-w-0 overflow-hidden rounded-t-xl rounded-b-none border-0 border-t border-border bg-card p-0 shadow-sm ring-0 outline-none" aria-live="polite">
-        <div class="relative mx-auto w-full max-w-xl px-2.5 py-3 pr-14">
-          <MapPlaceDetails :place="inspected.place" :role="inspected.role" />
-          <Button type="button" variant="ghost" size="icon" class="absolute top-2 right-2 size-11" aria-label="Close place details" @click="closeDetails"><X aria-hidden="true" /></Button>
+            </div>
+            <div v-else-if="!inspected" key="route" data-route-panel class="map-panel px-2.5 py-3">
+              <MapDirections v-model:start="start" v-model:destination="destination" v-model:mode="mode"
+                :route="route" :status="status" :failed="failed" :loading="loading" :suggestion-limit="suggestionLimit" :suggestion-target="suggestions" @retry="retries++" @close="closePlanner" />
+            </div>
+            <div v-else :key="inspected.id" data-endpoint-details tabindex="-1" class="map-panel relative px-2.5 py-3 pr-14 outline-none" aria-live="polite">
+              <MapPlaceDetails :place="inspected.place" :role="inspected.role" />
+              <Button type="button" variant="ghost" size="icon" class="absolute top-2 right-2 size-11" aria-label="Close place details" @click="closeDetails"><X aria-hidden="true" /></Button>
+            </div>
+          </Transition>
         </div>
       </Card>
-    </Transition>
+      <div ref="suggestions" class="pointer-events-none absolute inset-x-2.5 bottom-full pb-1.5 empty:hidden" />
+    </div>
 
     <footer class="absolute top-2.5 left-2.5 z-10 max-w-[calc(100%-4.5rem)] rounded-md border border-border bg-card/90 px-2 py-1 text-[11px] leading-tight text-muted-foreground shadow-sm">
       <a href="https://www.esri.com/" class="hover:underline focus-visible:underline" target="_blank" rel="noopener noreferrer">Tiles © Esri</a> — Esri, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright" class="hover:underline focus-visible:underline" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
@@ -204,8 +244,22 @@ watch([pins, inspected, route], ([nextPins, details, nextRoute], [previousPins, 
 <style scoped>
 .map-frame { height: var(--map-mobile-height); }
 @container (min-width: 620px) { .map-frame { height: var(--map-height); } }
-.map-sheet-enter-active { transition: transform 230ms ease-out, opacity 180ms ease-out; }
-.map-sheet-leave-active { position: absolute; inset: auto 0 0; pointer-events: none; transition: opacity 140ms ease-out; }
-.map-sheet-enter-from { transform: translateY(100%); opacity: 0; }
-.map-sheet-leave-to { opacity: 0; }
+.map-dock { animation: map-sheet-in 220ms ease-out both; }
+.map-sheet {
+  box-sizing: content-box;
+  transition: height 220ms ease-out;
+}
+@keyframes map-sheet-in {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.map-content-enter-active { transition: opacity 180ms ease-out 35ms, transform 200ms ease-out; }
+.map-content-leave-active { position: absolute; inset: 0 0 auto; pointer-events: none; transition: opacity 140ms ease-out; }
+.map-content-enter-from { transform: translateY(4px); opacity: 0; }
+.map-content-leave-to { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .map-dock { animation: none; }
+  .map-sheet { transition: none; }
+  .map-content-enter-active, .map-content-leave-active { transition: none; }
+}
 </style>

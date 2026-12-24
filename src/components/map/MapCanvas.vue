@@ -20,6 +20,7 @@ const minZoom = 2
 const maxZoom = 19
 const focusZoom = 16
 const zoomLevel = ref(props.zoom)
+let covered = 0
 const latLng = ([lon, lat]: MapPoint): L.LatLngTuple => [lat, lon]
 const pinButtons = new Map<string, HTMLButtonElement>()
 const pinIcons: HTMLElement[] = []
@@ -32,13 +33,15 @@ let routeAnimations: Animation[] = []
 
 function fit(points: readonly MapPoint[], coveredHeight: number) {
   if (!map) return
+  covered = coveredHeight
   if (!points.length) {
     map.setView(latLng(props.center), props.zoom, { animate: false })
     return
   }
-  const padding = Math.min(coveredHeight, map.getSize().y - 80)
+  const padding = Math.min(coveredHeight, map.getSize().y - 128)
+  const top = Math.min(110, Math.max(36, map.getSize().y - padding - 100))
   map.fitBounds(L.latLngBounds(points.map(latLng)), {
-    paddingTopLeft: [40, 110], paddingBottomRight: [72, 24 + Math.max(0, padding)],
+    paddingTopLeft: [40, top], paddingBottomRight: [72, 24 + Math.max(0, padding)],
     maxZoom: focusZoom, animate: false,
   })
 }
@@ -60,7 +63,7 @@ function buildPin(pin: MapPinData) {
   }
   button.append(symbol)
   L.DomEvent.disableClickPropagation(button)
-  button.addEventListener('focus', () => map?.panInside(latLng(pin.place.point), { padding: [24, 28], animate: false }))
+  button.addEventListener('focus', () => map?.panInside(latLng(pin.place.point), { paddingTopLeft: [28, 24], paddingBottomRight: [28, covered + 28], animate: false }))
   button.addEventListener('click', () => emit('select', pin))
   return L.marker(latLng(pin.place.point), {
     keyboard: false,
@@ -70,7 +73,11 @@ function buildPin(pin: MapPinData) {
 }
 
 function updatePinSelection() {
-  for (const [id, button] of pinButtons) button.setAttribute('aria-pressed', String(id === props.activePin))
+  for (const [id, button] of pinButtons) {
+    const active = id === props.activePin
+    button.setAttribute('aria-pressed', String(active))
+    button.parentElement?.classList.toggle('map-pin-active', active)
+  }
 }
 
 function clearPins() {
@@ -199,7 +206,12 @@ onBeforeUnmount(() => {
   map?.remove()
 })
 
-defineExpose({ fit, drawRoute, focusPin })
+function centerPoint(): MapPoint {
+  const point = map?.getCenter().wrap()
+  return point ? [point.lng, point.lat] : props.center
+}
+
+defineExpose({ fit, drawRoute, focusPin, centerPoint })
 </script>
 
 <template>
@@ -216,6 +228,7 @@ defineExpose({ fit, drawRoute, focusPin })
 .map-canvas { overflow: clip; }
 .map-canvas :deep(.leaflet-tile-pane) { filter: saturate(0.65); }
 .map-canvas :deep(.leaflet-marker-icon) { background: none; border: 0; }
+.map-canvas :deep(.map-pin-active) { z-index: 10000 !important; }
 .map-canvas :deep(.map-pin-hit) {
   display: grid;
   width: 52px;
@@ -249,4 +262,7 @@ defineExpose({ fit, drawRoute, focusPin })
 .map-canvas :deep(.map-pin-hit:active .map-pin-symbol) { transform: scale(1.08); }
 .map-canvas :deep(.map-pin-hit:focus-visible) { outline: none; }
 .map-canvas :deep(.map-pin-hit:focus-visible .map-pin-symbol) { outline: 2px solid var(--h-acc); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .map-canvas :deep(.map-pin-symbol) { transition: none; }
+}
 </style>
