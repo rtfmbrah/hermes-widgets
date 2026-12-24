@@ -231,6 +231,22 @@ Props: `steps`, `autoplay` (`true`), `loop` (`true`), `interval` (`3800` ms fall
 
 The component owns the stage frame, title, caption and full-width scrubber (click/drag seeks across steps), prev/play/next buttons and counter. Keyboard: ←/→/Space. Pause is `.sv-btn[aria-label=Pause]`; next/prev are `.sv-btn[aria-label="Next step"]` / `"Previous step"`. The timeline is only shown when `showControls` is true. It pauses on pointer down and resumes if it was playing. Do not add a transition to `.sv-thumb`'s `left`; only `scale` animates.
 
+## MapView (`src/components/map/MapView.vue`, `types.ts`)
+
+| Prop | Data / behavior |
+|---|---|
+| `areas` | `MapArea[]`: `rings: MapPoint[][]`, `kind?: 'water' \| 'park'`. Rings use even–odd fill, so pass holes with their outer ring in the same area. |
+| `lines` | `MapLine[]`: `points: MapPoint[]`, `kind?: 'road' \| 'major-road' \| 'highway' \| 'rail' \| 'water'`. |
+| `labels` | `MapLabel[]`: `point: MapPoint`, `text`, `kind?: 'place' \| 'district' \| 'water'`. |
+| `markers` | `MapMarker[]`: stable `id` and `MapPlace` fields (`point: MapPoint`, `name`, `address?`). |
+| `route` | `MapRoute`: `points: MapPoint[]`, `start` and `end` (`MapPlace`), `label?`, `distanceMeters?`, `durationSeconds?`. Endpoints can use the routing engine's snapped coordinates. |
+| `bounds`, `center`, `zoom` | Explicit bounds (`[southwest, northeast]`), optional center, and Web Mercator zoom. Pass both `center` and `zoom` for a fixed starting camera. Otherwise the map fits `bounds`, then markers/route when present, then the base geometry. |
+| `height`, `label`, `attribution` | Canvas height in px (`276`), accessible region name, and visible credit text. |
+
+`MapPoint` is `[longitude, latitude]` in decimal degrees, in the same order as GeoJSON. Import the data types from `@/components/map/types`. `select(place)` fires when a marker or endpoint is selected; `select(null)` clears it. The optional `#legend` slot overrides the location count. The SVG uses a local Web Mercator projection. Users can pan by dragging or with the arrow keys on the focused canvas, zoom with buttons or Alt + wheel, and reset to the initial view. It is intended for regional data, not for features crossing the antimeridian.
+
+Fetch locations, base geometry and routes before export; simplify base paths and bundle the coordinates as TS or JSON. The component does not fetch tiles, geocode addresses, or calculate routes in the browser. `MapDemo.vue` bundles Overpass road, water, park and point-of-interest data plus an OSRM route. The OpenStreetMap-derived dataset in `src/widgets/map-demo-data.ts` is available under the [ODbL](https://www.openstreetmap.org/copyright); keep visible `© OpenStreetMap contributors` attribution on any export using it.
+
 ## SvgStage (`src/components/svg/SvgStage.vue`)
 
 Props: `viewBox` (default `'0 0 520 200'`), `label` (aria-label). Slot SVG content is styled through scoped `:slotted()` classes:

@@ -24,6 +24,7 @@ import PipelineDemo from './PipelineDemo.vue'
 import MemoryDemo from './MemoryDemo.vue'
 import FlashcardsDemo from './FlashcardsDemo.vue'
 import SvgSketch from './SvgSketch.vue'
+import MapDemo from './MapDemo.vue'
 import HtmlViewDemo from './HtmlViewDemo.vue'
 import ThreePlayground from './ThreePlayground.vue'
 import MoleculeDemo from './MoleculeDemo.vue'
@@ -215,6 +216,13 @@ export const widgets: WidgetEntry[] = [
     lead: 'Free SVG canvas for diagrams and sketches',
     group: 'Templates & Canvases',
     component: SvgSketch,
+  },
+  {
+    slug: 'map-demo',
+    title: 'Burger King in Cologne',
+    lead: 'Nine locations and a driving route on an offline map',
+    group: 'Templates & Canvases',
+    component: MapDemo,
   },
   {
     slug: 'html-view',

@@ -89,6 +89,7 @@ Exports land in `dist/widgets/<slug>.html`. The showcase runs at `http://localho
 | Chart/diagram resize composable | `src/composables/useElementWidth.ts` |
 | Shared chart scales and tooltip | `src/lib/chart/scale.ts`, `tooltip.ts`, `src/components/chart/SvgChartTooltip.vue` |
 | Shared chemistry atom/bond builder | `src/components/chemistry/scene.ts` |
+| Offline vector map (locations, routes, attribution) | `src/components/map/MapView.vue`, `types.ts`; demo in `src/widgets/MapDemo.vue` and `map-demo-data.ts` |
 | SVG canvas template | `src/components/svg/SvgStage.vue` |
 | HTML preview / code / download template | `src/components/html/HtmlView.vue`; demo payload in `src/widgets/html-view-demo.html` |
 | Free SVG sketch widget | `src/widgets/SvgSketch.vue` |
@@ -98,7 +99,7 @@ Exports land in `dist/widgets/<slug>.html`. The showcase runs at `http://localho
 | Showcase shell and layout | `src/showcase/ShowcaseApp.vue`, `src/showcase/showcase.css` |
 | Single-file export script | `scripts/export-widget.mjs` |
 
-Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `DijkstraDemo`, `StateMachineDemo`, `PipelineDemo`, `MemoryDemo`, `FlashcardsDemo`, `GanttDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `HtmlViewDemo`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`, `MoleculeDemo`.
+Existing widgets: `HexPortsDiagram`, `ModularDeployment`, `FunctionPlot`, `MathDemo`, `MatrixDemo`, `VectorFieldDemo`, `SurfaceDemo`, `TaylorDemo`, `TimingDemo`, `DijkstraDemo`, `StateMachineDemo`, `PipelineDemo`, `MemoryDemo`, `FlashcardsDemo`, `GanttDemo`, `ScatterDemo`, `HeatmapDemo`, `SparklineDemo`, `BarChartDemo`, `SequenceDemo`, `CompoundInterest`, `ThreePlayground`, `SvgSketch`, `MapDemo`, `HtmlViewDemo`, `EmbedDemos`, `ExplainerDemo`, `HandshakeDemo`, `MoleculeDemo`.
 
 ## Add or change a library widget
 
@@ -123,6 +124,7 @@ Only do this when Mirza explicitly asks for a reusable library template/demo. Fo
 - **`Sparkline` / `KpiCard`** — responsive mini trend line (`points`, `color`, `height`, `area`, `smooth`, `showLast`, `strokeWidth`, `label`) and metric card wrapper (`label`, `value`, `unit`, `delta`, `deltaTone`, `hint`, `color`, slot). Demo: `SparklineDemo.vue` (CPU/memory/latency cards, slug `sparkline-demo`).
 - **`Heatmap`** — responsive SVG matrix heatmap: `cells` (`HeatmapCell`), `rowLabels`, `colLabels`, `min`/`max`, `showValues`, `showLegend`, `unit`, `color`, `maxCellSize`, `cellGap`, `formatValue`, `label`. Single-hue ramp, hover tooltip, HTML legend. Demo: `HeatmapDemo.vue` (weekly CPU load, slug `heatmap-demo`).
 - **`ScatterPlot`** — responsive SVG scatter: `points` (`x`, `y`, `label?`, `group?`, `size?`, `color?`), `groups`, domains, `xLabel`/`yLabel`, `height`, `showLegend`, `trendline`, `hover`, `label`. Group palette, least-squares fit, nearest-point tooltip, auto domains/ticks. Demo: `ScatterDemo.vue` (kerb weight vs. fuel consumption, slug `scatter-demo`).
+- **`MapView`** — offline SVG map with clickable pins, optional route and distance/duration, pan/zoom/reset, and attribution. Pass `areas`, `lines`, `labels`, `markers`, `route`, `bounds` or `center` + `zoom`, `height`, `label`, `attribution`. Bundle geometry before export; coordinates are `[longitude, latitude]`. Demo: `MapDemo.vue` (slug `map-demo`).
 - **`MemoryMap`** — responsive schematic memory layout: `segments` with `label`, optional `address`, `detail`, `color`, `weight`, `kind: 'free'`, `growth: 'up' | 'down'`; `height`, `label`; top is high addresses, weighted heights, dashed free band, growth arrows, auto-hiding detail/address on narrow bands. Demo: `MemoryDemo.vue` (32-bit process layout, slug `memory-demo`, ~337 px desktop / ~369 px mobile).
 - **`PipelineDiagram`** — responsive SVG pipeline space-time grid: `stages`, `rows` with cells (`cycle`, `stage`, state `normal`/`stall`/`bubble`/`flush`), `cycles`, `highlightCycle`, `showLegend`, `label`; hatched dashed amber stall cells with held stage label; compact below 480 px. Demo: `PipelineDemo.vue` (five-stage pipeline with one load-use stall, slug `pipeline-demo`, ~300 px desktop / ~316 px mobile).
 - **`StateMachine`** — responsive SVG finite-state machine: state pills, event-labelled transitions, curved self-loops, initial dot/arrow, optional accepting double border; `states`, `transitions`, `current`, `stateStates`, `transitionStates`, `layout` (`auto`/`circle`/`manual`), `height`, `label`. Demo: `StateMachineDemo.vue` (door lock controller, 6 StepStage steps, slug `state-machine-demo`).
