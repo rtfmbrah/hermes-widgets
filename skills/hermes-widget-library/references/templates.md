@@ -195,7 +195,7 @@ Shared quiet viewport caption used through `ThreeScene`'s `#overlay` slot: `roun
 
 | Prop | Default | Notes |
 |---|---|---|
-| `height` | `240` | Number (px) or CSS string; with `bare` use `"100%"` |
+| `height` | `'clamp(460px, 75cqw, 640px)'` | CSS height or px number; default gives 3D scenes a large responsive frame (460–640 px) |
 | `cameraPosition` | `[3.2, 2.2, 4.2]` | Initial camera position |
 | `fov` | `45` | Perspective field of view |
 | `controls` | `'orbit'` | `'orbit'` or `'none'` |
@@ -206,11 +206,8 @@ Shared quiet viewport caption used through `ThreeScene`'s `#overlay` slot: `roun
 | `rotateLimit` | `0` | `> 0` switches to limited damped orbit (azimuth radians) |
 | `pitchLimit` | `0.3` | Polar limit for limited orbit |
 | `zoomMin`, `zoomMax` | `2`, `12` | Distance limits for limited orbit |
-| `fullscreen` | `true` | Shows the borderless icon-only fullscreen button in the top-right corner |
-| `fullscreenLabel` | `'Fullscreen'` | Button aria-label/title while normal; pass localized copy for German widgets |
-| `exitFullscreenLabel` | `'Exit fullscreen'` | Button aria-label/title while fullscreen/expanded |
 
-The corner fullscreen button (`Maximize2`/`Minimize2`) has no border, background or focus ring — just the icon with a subtle hover highlight (`white/10` wash on dark hex `background`, `foreground/10` otherwise). It calls the Fullscreen API on the scene frame and fills the screen; when an embedding sandbox blocks fullscreen (Hermes inline `::preview` iframes have no `allowfullscreen`), it falls back to an in-place full-bleed expansion (frame `width×1.45` under 520 px, `width×0.75` wider, clamped 360–780 px; hides `.hw-title`/`.hw-lead`, removes widget padding and frame rounding/border). Toggle back with the same button or `Escape`. Pass `:fullscreen="false"` to hide it.
+ThreeScene is a large scene by default — no fullscreen button (Hermes inline preview iframes are sandboxed without `allowfullscreen`, so a button there cannot reach real fullscreen). Scene widgets get taller budgets: build with `make-widget.py <source> <slug> --scene` (desktop 800 px / mobile 680 px). Pass an explicit `height` (e.g. `260`) only for compact inline explainers or `bare height="100%"` inside `StepStage`.
 
 `@ready` emits `ThreeApi`: `{ scene, camera, renderer, controls, element, onFrame(cb) => stop, invalidate(), setAutoRotate(on), dispose() }`. `onFrame` receives `{ dt, elapsed }` in seconds.
 

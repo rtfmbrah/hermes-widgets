@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import * as THREE from 'three'
-import { Maximize2, Minimize2 } from '@lucide/vue'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { ThreeApi } from './types'
 
@@ -18,11 +17,8 @@ const props = withDefaults(defineProps<{
   pitchLimit?: number
   zoomMin?: number
   zoomMax?: number
-  fullscreen?: boolean
-  fullscreenLabel?: string
-  exitFullscreenLabel?: string
 }>(), {
-  height: 240,
+  height: 'clamp(460px, 75cqw, 640px)',
   cameraPosition: () => [3.2, 2.2, 4.2],
   fov: 45,
   controls: 'orbit',
@@ -34,9 +30,6 @@ const props = withDefaults(defineProps<{
   pitchLimit: 0.3,
   zoomMin: 2,
   zoomMax: 12,
-  fullscreen: true,
-  fullscreenLabel: 'Fullscreen',
-  exitFullscreenLabel: 'Exit fullscreen',
 })
 
 const emit = defineEmits<{ ready: [api: ThreeApi] }>()
@@ -47,72 +40,6 @@ const api = shallowRef<ThreeApi | null>(null)
 const error = ref<string | null>(null)
 
 const cssHeight = typeof props.height === 'number' ? `${props.height}px` : props.height
-
-const fullscreenActive = ref(false)
-const fallbackHeight = ref<number | null>(null)
-const expanded = computed(() => fullscreenActive.value || fallbackHeight.value !== null)
-const frameHeight = computed(() => (fallbackHeight.value === null ? cssHeight : `${fallbackHeight.value}px`))
-const fullscreenTitle = computed(() => (expanded.value ? props.exitFullscreenLabel : props.fullscreenLabel))
-
-const darkSurface = computed(() => {
-  const value = (props.background || '').trim()
-  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value)
-  if (!match) return false
-  const hex = match[1].length === 3 ? match[1].split('').map(character => character + character).join('') : match[1]
-  const red = parseInt(hex.slice(0, 2), 16)
-  const green = parseInt(hex.slice(2, 4), 16)
-  const blue = parseInt(hex.slice(4, 6), 16)
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue < 96
-})
-
-const controlTone = computed(() => darkSurface.value
-  ? 'text-white/70 hover:bg-white/10 hover:text-white focus-visible:text-white'
-  : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:text-foreground')
-
-function expandFallback(): void {
-  const width = frameEl.value?.clientWidth || window.innerWidth
-  const height = width < 520 ? width * 1.45 : width * 0.75
-  fallbackHeight.value = Math.max(360, Math.round(Math.min(780, height)))
-}
-
-async function toggleFullscreen(): Promise<void> {
-  if (document.fullscreenElement === frameEl.value) {
-    await document.exitFullscreen().catch(() => {})
-    return
-  }
-  if (fallbackHeight.value !== null) {
-    fallbackHeight.value = null
-    return
-  }
-  const element = frameEl.value as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> }) | null
-  if (!element) return
-  const request = element.requestFullscreen || (element.webkitRequestFullscreen ? element.webkitRequestFullscreen.bind(element) : null)
-  if (request) {
-    try {
-      await request.call(element)
-      return
-    } catch {}
-  }
-  expandFallback()
-}
-
-const onFullscreenChange = (): void => {
-  fullscreenActive.value = document.fullscreenElement === frameEl.value
-}
-
-const onFullscreenKeydown = (event: KeyboardEvent): void => {
-  if (event.key === 'Escape' && fallbackHeight.value !== null) fallbackHeight.value = null
-}
-
-onMounted(() => {
-  document.addEventListener('fullscreenchange', onFullscreenChange)
-  window.addEventListener('keydown', onFullscreenKeydown)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('fullscreenchange', onFullscreenChange)
-  window.removeEventListener('keydown', onFullscreenKeydown)
-})
 
 watch(() => props.autoRotate, (on) => {
   api.value?.setAutoRotate(on)
@@ -342,28 +269,12 @@ onBeforeUnmount(() => {
   <div :class="bare ? 'h-full w-full' : ''">
     <div
       ref="frameEl"
-      :class="[
-        bare
-          ? 'relative h-full w-full overflow-hidden three-frame'
-          : 'relative w-full overflow-hidden rounded-[10px] border border-border bg-card three-frame',
-        { 'is-expanded': fallbackHeight !== null },
-      ]"
-      :style="{ height: frameHeight }"
+      :class="bare
+        ? 'relative h-full w-full overflow-hidden three-frame'
+        : 'relative w-full overflow-hidden rounded-[10px] border border-border bg-card three-frame'"
+      :style="{ height: cssHeight }"
     >
       <canvas ref="canvasEl" class="block h-full w-full cursor-grab touch-none active:cursor-grabbing" />
-      <button
-        v-if="fullscreen"
-        type="button"
-        class="three-fullscreen absolute right-1.5 top-1.5 z-10 inline-flex size-7 items-center justify-center rounded-md border-0 bg-transparent p-0 transition-colors focus:outline-none focus-visible:outline-none"
-        :class="controlTone"
-        :aria-label="fullscreenTitle"
-        :title="fullscreenTitle"
-        :aria-pressed="expanded"
-        @click.stop="toggleFullscreen"
-      >
-        <Minimize2 v-if="expanded" :size="14" :stroke-width="2" />
-        <Maximize2 v-else :size="14" :stroke-width="2" />
-      </button>
       <div v-if="error" class="absolute inset-0 flex items-center justify-center px-4 text-center text-xs text-muted-foreground">
         {{ error }}
       </div>
@@ -376,29 +287,3 @@ onBeforeUnmount(() => {
     </div>
   </div>
 </template>
-
-<style scoped>
-  .three-frame:fullscreen {
-    height: 100vh !important;
-    height: 100dvh !important;
-    width: 100vw !important;
-    border-radius: 0 !important;
-    border-width: 0 !important;
-    background: var(--card);
-  }
-  .three-frame.is-expanded {
-    border-radius: 0 !important;
-    border-left-width: 0 !important;
-    border-right-width: 0 !important;
-  }
-  :global(.hw-widget:has(.three-frame.is-expanded)) {
-    padding: 0;
-  }
-  :global(.hw-widget:has(.three-frame.is-expanded) > .mt-3) {
-    margin-top: 0;
-  }
-  :global(.hw-widget:has(.three-frame.is-expanded) .hw-title),
-  :global(.hw-widget:has(.three-frame.is-expanded) .hw-lead) {
-    display: none;
-  }
-</style>
