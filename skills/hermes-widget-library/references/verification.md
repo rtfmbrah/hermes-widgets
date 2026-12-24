@@ -23,11 +23,11 @@ Exit codes: `0` PASS, `1` FAIL, `2` tool/setup error. Read the printed failures;
 ### Live map verification
 
 ```bash
-check-widget.py /path/to/map-demo.html --allow-network --no-cache
-check-widget.py /path/to/map-demo.html --no-cache  # expected FAIL for runtime requests
+check-widget.py /path/to/map-demo.html --desktop-max-height 890 --mobile-max-height 840 --allow-network --no-cache
+check-widget.py /path/to/map-demo.html --desktop-max-height 890 --mobile-max-height 840 --no-cache  # expected FAIL for runtime requests
 ```
 
-`--allow-network` records runtime HTTP(S) requests to exactly `tile.openstreetmap.org`, `nominatim.openstreetmap.org`, `routing.openstreetmap.de`, and `api.transitous.org` as notes. Other hosts still fail. Static external scripts, stylesheets, Google Fonts and CSS `@import` never become allowed. The checker validates layout and network scope, not provider uptime. Use Chromium to check rendered tiles, submit an address in another city, select a result with the keyboard, compare route geometry and metrics across modes, and check a marker on mobile.
+`--allow-network` records runtime HTTP(S) requests to exactly `server.arcgisonline.com`, `photon.komoot.io`, `routing.openstreetmap.de`, and `api.transitous.org` as notes. Other hosts still fail. Bump `CHECK_VERSION` when the allowlist changes to invalidate cached passes. Static external scripts, stylesheets, Google Fonts and CSS `@import` never become allowed. The checker validates layout and network scope, not provider uptime. Use the raised budgets for the map-first layout. The initial checker load does not need Photon or Transitous requests when the route is prefilled and the default mode is Drive. In Chromium, check both tile themes, type an address in another city, select a suggestion with the keyboard, compare geometry and metrics across mode tabs, verify route drawing and reduced motion, and check a marker on mobile. Bring the test tab to the foreground before sampling stroke dash offsets, and send real pointer or keyboard events to the tab triggers.
 
 The manual probe and interaction steps below remain for extra checks the script does not cover (slider value readback, dark theme tokens, games with pointer input). Do not repeat them on every intermediate patch.
 

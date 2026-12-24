@@ -11,6 +11,6 @@ const directions: MapDirectionsOptions = {
 
 <template>
   <div class="hw-scope hw-widget !p-0">
-    <MapView :markers="markers" :directions="directions" :height="260" :mobile-height="362" />
+    <MapView :markers="markers" :directions="directions" :height="690" :mobile-height="580" label="Cologne interactive map" />
   </div>
 </template>

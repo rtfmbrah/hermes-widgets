@@ -34,10 +34,10 @@ from typing import Any
 from urllib.parse import urlsplit
 
 HERMES_AGENT = Path(os.environ.get("HERMES_AGENT_DIR", "~/.hermes/hermes-agent")).expanduser()
-CHECK_VERSION = "3"
+CHECK_VERSION = "5"
 NETWORK_HOSTS = frozenset({
-    "tile.openstreetmap.org",
-    "nominatim.openstreetmap.org",
+    "server.arcgisonline.com",
+    "photon.komoot.io",
     "routing.openstreetmap.de",
     "api.transitous.org",
 })

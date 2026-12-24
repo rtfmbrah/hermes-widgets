@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
-import { LoaderCircle, Search, X } from '@lucide/vue'
+import { LoaderCircle, X } from '@lucide/vue'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { searchPlaces } from './services'
 import type { MapMarker, MapPlace } from './types'
@@ -8,24 +10,25 @@ import type { MapMarker, MapPlace } from './types'
 const props = defineProps<{ label: string; badge: 'A' | 'B' }>()
 const place = defineModel<MapPlace | undefined>()
 const id = useId()
-const input = ref<HTMLInputElement>()
+const field = ref<HTMLDivElement>()
 const query = ref('')
 const open = ref(false)
 const active = ref(-1)
 const results = ref<MapMarker[]>([])
 const state = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
 let request: AbortController | undefined
-const canSearch = computed(() => query.value.trim().length >= 3 && !place.value)
+let timer: ReturnType<typeof setTimeout> | undefined
+const canSearch = computed(() => query.value.trim().length >= 2 && !place.value)
 const expanded = computed(() => open.value && state.value !== 'idle')
 
-watch(place, value => {
-  if (value) {
-    query.value = value.name
-    reset()
-  }
+watch(place, (value, previous) => {
+  if (!value && query.value !== previous?.name) return
+  query.value = value?.name ?? ''
+  reset()
 }, { immediate: true })
 
 function reset() {
+  clearTimeout(timer)
   request?.abort()
   results.value = []
   state.value = 'idle'
@@ -33,19 +36,21 @@ function reset() {
   open.value = false
 }
 
-function update(value: string) {
-  query.value = value
-  place.value = undefined
+function update(value: string | number) {
+  const text = String(value)
+  if (text === query.value) return
   reset()
+  query.value = text
+  place.value = undefined
+  if (!canSearch.value) return
+  open.value = true
+  state.value = 'loading'
+  timer = setTimeout(search, 275)
 }
 
 async function search() {
-  if (!canSearch.value || state.value === 'loading') return
-  reset()
   const controller = new AbortController()
   request = controller
-  state.value = 'loading'
-  open.value = true
   try {
     const matches = await searchPlaces(query.value.trim(), AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]))
     if (controller.signal.aborted) return
@@ -53,13 +58,20 @@ async function search() {
     state.value = 'ready'
   } catch {
     if (!controller.signal.aborted) state.value = 'error'
+  } finally {
+    if (request === controller) request = undefined
   }
+}
+
+function focusInput() {
+  field.value?.querySelector('input')?.focus()
 }
 
 function choose(result: MapMarker) {
   place.value = result
+  query.value = result.name
   reset()
-  input.value?.focus()
+  focusInput()
 }
 
 function keydown(event: KeyboardEvent) {
@@ -68,9 +80,8 @@ function keydown(event: KeyboardEvent) {
     open.value = false
     event.preventDefault()
   } else if (event.key === 'Enter') {
-    const result = expanded.value ? results.value[active.value] : undefined
+    const result = expanded.value ? results.value[Math.max(0, active.value)] : undefined
     if (result) choose(result)
-    else void search()
     event.preventDefault()
   } else if (['ArrowDown', 'ArrowUp'].includes(event.key) && results.value.length) {
     open.value = true
@@ -85,33 +96,27 @@ function onBlur(event: FocusEvent) {
   if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) open.value = false
 }
 
-onBeforeUnmount(() => request?.abort())
+onBeforeUnmount(reset)
 </script>
 
 <template>
-  <div class="relative min-w-0" :class="expanded && 'z-20'" @focusout="onBlur">
-    <div class="flex h-[46px] min-w-0 items-center rounded-md border border-border bg-background focus-within:ring-2 focus-within:ring-ring">
-      <label :for="id" aria-hidden="true" class="grid h-full w-8 shrink-0 place-items-center text-xs font-bold" :class="badge === 'B' && 'text-primary'">{{ badge }}</label>
-      <input
-        :id="id" ref="input" :value="query" :aria-label="props.label" :placeholder="`${label} address`"
-        class="h-full min-w-0 flex-1 truncate bg-transparent text-base text-foreground outline-none @min-[620px]:text-sm"
-        role="combobox" autocomplete="off" enterkeyhint="search" aria-autocomplete="none"
+  <div ref="field" class="relative min-w-0" :class="expanded && 'z-20'" @focusout="onBlur">
+    <div class="relative">
+      <label :for="id" aria-hidden="true" class="absolute inset-y-0 left-0 z-10 grid w-9 place-items-center text-xs font-semibold text-muted-foreground">{{ badge }}</label>
+      <Input
+        :id="id" :model-value="query" :aria-label="props.label" :placeholder="`${label} address`"
+        class="h-11 truncate pr-11 pl-9 text-base text-foreground @min-[620px]:text-sm"
+        role="combobox" autocomplete="off" enterkeyhint="done" aria-autocomplete="list"
         aria-haspopup="listbox" :aria-expanded="expanded" :aria-controls="`${id}-results`"
         :aria-activedescendant="expanded && active >= 0 ? `${id}-option-${active}` : undefined"
-        @input="update(($event.target as HTMLInputElement).value)" @keydown="keydown"
+        @update:model-value="update" @keydown="keydown"
       />
-      <Button v-if="!place" type="button" variant="ghost" size="icon" class="size-11 shrink-0"
-        :aria-label="`Search ${label.toLowerCase()} address`" title="Search address" :disabled="!canSearch || state === 'loading'"
-        @click="input?.focus(); search()">
-        <LoaderCircle v-if="state === 'loading'" class="animate-spin" aria-hidden="true" />
-        <Search v-else aria-hidden="true" />
-      </Button>
-      <Button v-if="query" type="button" variant="ghost" size="icon" class="size-11 shrink-0 text-muted-foreground"
-        :aria-label="`Clear ${label.toLowerCase()} address`" title="Clear address" @click="update(''); input?.focus()">
+      <Button v-if="query" type="button" variant="ghost" size="icon" class="absolute top-0 right-0 size-11 text-muted-foreground"
+        :aria-label="`Clear ${label.toLowerCase()} address`" title="Clear address" @click="update(''); focusInput()">
         <X aria-hidden="true" />
       </Button>
     </div>
-    <div v-show="expanded" class="absolute inset-x-0 bottom-full mb-1 rounded-md border border-border bg-popover text-popover-foreground shadow-md">
+    <Card v-show="expanded" class="absolute inset-x-0 bottom-full mb-1 block rounded-lg border border-border bg-popover p-0 text-popover-foreground shadow-sm ring-0">
       <ul :id="`${id}-results`" role="listbox" :aria-label="`${label} address results`" :aria-busy="state === 'loading'">
         <li v-for="(result, index) in results" :id="`${id}-option-${index}`" :key="result.id" role="option"
           :aria-selected="active === index"
@@ -122,10 +127,12 @@ onBeforeUnmount(() => request?.abort())
           <span class="truncate text-xs text-muted-foreground">{{ result.address }}</span>
         </li>
       </ul>
-      <p v-if="state === 'loading'" class="px-3 py-3 text-sm text-muted-foreground" role="status">Searching addresses…</p>
+      <p v-if="state === 'loading'" class="flex items-center gap-2 p-3 text-sm text-muted-foreground" role="status">
+        <LoaderCircle class="size-4 shrink-0 animate-spin" aria-hidden="true" />Searching addresses…
+      </p>
       <p v-else-if="state === 'error'" class="px-3 py-3 text-sm" role="status">Search unavailable. Try again.</p>
       <p v-else-if="state === 'ready' && !results.length" class="px-3 py-3 text-sm text-muted-foreground" role="status">No addresses found.</p>
       <span v-else-if="state === 'ready'" class="sr-only" role="status">{{ results.length }} results. Use the arrow keys to browse.</span>
-    </div>
+    </Card>
   </div>
 </template>

@@ -1,44 +1,60 @@
 import type { MapMarker, MapMode, MapPoint, MapRoute } from './types'
 
-interface SearchResult {
-  place_id: number
-  lat: string
-  lon: string
-  name?: string
-  display_name: string
-  address?: Record<string, string>
+interface PhotonFeature {
+  geometry?: { type: string; coordinates?: unknown[] }
+  properties?: {
+    osm_type?: string
+    osm_id?: number
+    name?: string
+    street?: string
+    housenumber?: string
+    postcode?: string
+    city?: string
+    district?: string
+    state?: string
+    country?: string
+  }
 }
 
 const addressCache = new Map<string, MapMarker[]>()
-let nextSearchAt = 0
+const resultLimit = 5
+const cacheLimit = 100
+
+function photonPlace(feature: PhotonFeature): MapMarker[] {
+  const [lon, lat] = feature.geometry?.coordinates ?? []
+  if (feature.geometry?.type !== 'Point' || typeof lon !== 'number' || typeof lat !== 'number'
+    || !Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90) return []
+  const { osm_type, osm_id, name, street, housenumber, postcode, city, district, state, country } = feature.properties ?? {}
+  const streetAddress = [street, housenumber].filter(Boolean).join(' ')
+  const locality = [postcode, city ?? district ?? state].filter(Boolean).join(' ')
+  const title = name || streetAddress || city || district || state || country
+  if (!title) return []
+  const address = [...new Set([streetAddress, locality, city && state !== city ? state : undefined, country])]
+    .filter(part => part && part !== title).join(', ')
+  return [{
+    id: osm_type && osm_id !== undefined ? `${osm_type}:${osm_id}` : `${lon},${lat}:${title}`,
+    point: [lon, lat], name: title, street, address, houseNumber: housenumber, postcode, city, district,
+  }]
+}
 
 export async function searchPlaces(query: string, signal: AbortSignal): Promise<MapMarker[]> {
-  const key = query.toLowerCase()
+  signal.throwIfAborted()
+  const text = query.trim()
+  if (text.length < 2) return []
+  const key = text.toLowerCase()
   const cached = addressCache.get(key)
   if (cached) return cached
-  const delay = Math.max(0, nextSearchAt - Date.now())
-  nextSearchAt = Date.now() + delay + 1000
-  if (delay) await new Promise(resolve => setTimeout(resolve, delay))
-  signal.throwIfAborted()
-  const params = new URLSearchParams({ format: 'jsonv2', addressdetails: '1', limit: '5', q: query })
-  const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { signal })
+  const params = new URLSearchParams({ q: text, limit: String(resultLimit), lang: 'en' })
+  const response = await fetch(`https://photon.komoot.io/api/?${params}`, { signal })
   if (!response.ok) throw new Error('Address search failed')
-  const data = await response.json() as SearchResult[]
-  const results = data.slice(0, 5).flatMap((item): MapMarker[] => {
-    const point: MapPoint = [Number(item.lon), Number(item.lat)]
-    if (!point.every(Number.isFinite)) return []
-    const address = item.address ?? {}
-    const street = address.road ?? address.pedestrian ?? address.residential
-    const name = item.name || [street, address.house_number].filter(Boolean).join(' ') || item.display_name.split(',')[0]!
-    const prefix = `${name}, `
-    return [{
-      id: String(item.place_id), point, name, street,
-      address: item.display_name.startsWith(prefix) ? item.display_name.slice(prefix.length) : item.display_name,
-      houseNumber: address.house_number, postcode: address.postcode,
-      city: address.city ?? address.town ?? address.village ?? address.municipality,
-      district: address.city_district ?? address.suburb ?? address.neighbourhood,
-    }]
-  })
+  const data = await response.json() as { features: PhotonFeature[] }
+  signal.throwIfAborted()
+  const matches = data.features.slice(0, resultLimit).flatMap(photonPlace)
+  const results = [...new Map(matches.map(result => [result.id, result])).values()]
+  if (addressCache.size >= cacheLimit) {
+    const oldest = addressCache.keys().next().value
+    if (oldest !== undefined) addressCache.delete(oldest)
+  }
   addressCache.set(key, results)
   return results
 }
