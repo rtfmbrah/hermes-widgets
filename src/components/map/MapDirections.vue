@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowDownUp, ArrowLeftRight, Bike, Car, Footprints, LoaderCircle, TrainFront } from '@lucide/vue'
+import { ArrowDownUp, ArrowLeftRight, Bike, Car, Footprints, LoaderCircle, TrainFront, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import MapAddressField from './MapAddressField.vue'
 import type { MapMode, MapPlace, MapRoute } from './types'
 
-const props = defineProps<{ route?: MapRoute; status: string; failed: boolean; loading: boolean }>()
-const emit = defineEmits<{ retry: [] }>()
+const props = defineProps<{ route?: MapRoute; status: string; failed: boolean; loading: boolean; suggestionLimit?: number }>()
+const emit = defineEmits<{ retry: []; close: [] }>()
 const start = defineModel<MapPlace | undefined>('start')
 const destination = defineModel<MapPlace | undefined>('destination')
 const mode = defineModel<MapMode>('mode', { required: true })
@@ -17,6 +17,7 @@ const modes = [
   { key: 'walk', label: 'Walk', icon: Footprints },
   { key: 'transit', label: 'Transit', icon: TrainFront },
 ] as const
+const indicator = computed(() => `translateX(${100 * modes.findIndex(item => item.key === mode.value)}%)`)
 const distance = computed(() => {
   const meters = props.route?.distanceMeters
   if (meters === undefined) return ''
@@ -44,25 +45,30 @@ function swap() {
 </script>
 
 <template>
-  <div class="relative z-10 grid min-w-0 gap-2 border-t border-border bg-card px-2.5 py-2 @min-[620px]:px-3" role="group" aria-label="Directions">
+  <div class="grid min-w-0 gap-2" role="group" aria-label="Route planner">
+    <div class="-mt-1 flex items-center justify-between">
+      <h3 class="text-[15px] font-semibold">Route</h3>
+      <Button type="button" variant="ghost" size="icon" class="size-11" aria-label="Close route planner" @click="emit('close')"><X aria-hidden="true" /></Button>
+    </div>
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_44px] items-center gap-1.5 @min-[620px]:grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)]">
-      <MapAddressField v-model="start" label="Start" badge="A" class="col-start-1 row-start-1" />
-      <MapAddressField v-model="destination" label="Destination" badge="B" class="col-start-1 row-start-2 @min-[620px]:col-start-3 @min-[620px]:row-start-1" />
-      <Button type="button" variant="ghost" size="icon" class="col-start-2 row-span-2 row-start-1 size-11 @min-[620px]:row-span-1"
+      <MapAddressField v-model="start" label="Starting point" placeholder="Starting point" badge="A" :limit="suggestionLimit" class="col-start-1 row-start-1" />
+      <MapAddressField v-model="destination" label="Destination" placeholder="Destination" badge="B" :limit="suggestionLimit" class="col-start-1 row-start-2 @min-[620px]:col-start-3 @min-[620px]:row-start-1" />
+      <Button type="button" variant="outline" size="icon" class="col-start-2 row-span-2 row-start-1 size-11 @min-[620px]:row-span-1"
         aria-label="Swap start and destination" title="Swap start and destination" :disabled="!start || !destination" @click="swap">
         <ArrowDownUp class="@min-[620px]:hidden" aria-hidden="true" />
         <ArrowLeftRight class="hidden @min-[620px]:block" aria-hidden="true" />
       </Button>
     </div>
     <Tabs :model-value="mode" class="min-w-0 gap-1" @update:model-value="selectMode">
-      <TabsList class="grid !h-auto w-full grid-cols-4 border border-border p-0.5" aria-label="Transport mode">
+      <TabsList variant="line" class="relative grid !h-auto w-full grid-cols-4 gap-0 border-b border-border p-0" aria-label="Transport mode">
+        <span aria-hidden="true" class="map-mode-indicator pointer-events-none absolute bottom-0 left-0 h-0.5 w-1/4 bg-primary" :style="{ transform: indicator }" />
         <TabsTrigger v-for="item in modes" :key="item.key" :value="item.key"
-          class="h-11 min-w-0 gap-1 px-1 text-xs data-active:bg-card @min-[620px]:text-sm">
+          class="h-11 min-w-0 gap-1 px-0.5 text-xs after:hidden data-active:text-primary @min-[620px]:text-[13px]">
           <component :is="item.icon" class="size-4" aria-hidden="true" /><span>{{ item.label }}</span>
         </TabsTrigger>
       </TabsList>
       <TabsContent v-for="item in modes" :key="item.key" :value="item.key" class="min-w-0">
-        <div v-if="mode === item.key" class="flex min-h-11 min-w-0 items-center justify-between gap-2">
+        <div v-if="mode === item.key" class="flex min-h-8 min-w-0 items-center justify-between gap-2">
           <div class="min-w-0" role="status" aria-atomic="true" :aria-busy="loading">
             <template v-if="route">
               <p class="flex items-baseline gap-2 text-sm leading-tight tabular-nums text-muted-foreground">
@@ -70,7 +76,6 @@ function swap() {
                 <span v-if="distance" class="shrink-0">{{ distance }}</span>
                 <span v-if="route.transitLines?.length" class="truncate" :title="route.transitLines.join(' · ')">{{ route.transitLines.join(' · ') }}</span>
               </p>
-              <p v-if="start && destination" class="truncate text-xs leading-tight text-muted-foreground" :title="`${start.name} → ${destination.name}`">{{ start.name }} → {{ destination.name }}</p>
             </template>
             <p v-else class="flex items-center gap-2 text-sm text-muted-foreground">
               <LoaderCircle v-if="loading" class="size-4 shrink-0 animate-spin" aria-hidden="true" />{{ status }}
@@ -82,3 +87,7 @@ function swap() {
     </Tabs>
   </div>
 </template>
+
+<style scoped>
+.map-mode-indicator { transition: transform 200ms ease-out; }
+</style>

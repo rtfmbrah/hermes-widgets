@@ -1,366 +1,211 @@
 <script setup lang="ts">
-import { computed, h, onBeforeUnmount, onMounted, ref, render, shallowRef, watch } from 'vue'
-import { LocateFixed, MapPin, Minus, Plus, X } from '@lucide/vue'
-import * as L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { Route, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
+import MapAddressField from './MapAddressField.vue'
+import MapCanvas from './MapCanvas.vue'
 import MapDirections from './MapDirections.vue'
 import MapPlaceDetails from './MapPlaceDetails.vue'
-import { loadRoute } from './services'
-import type { MapDirectionsOptions, MapMarker, MapMode, MapPlace, MapPoint, MapRoute } from './types'
+import { loadRoute, routeEndpoints } from './services'
+import type { MapMode, MapPinData, MapPlace, MapPoint, MapRoute } from './types'
 
 const props = withDefaults(defineProps<{
-  markers?: readonly MapMarker[]
-  directions?: MapDirectionsOptions
   center?: MapPoint
   zoom?: number
   height?: number
   mobileHeight?: number
   label?: string
-}>(), { markers: () => [], height: 420, mobileHeight: 360, label: 'Interactive map' })
+}>(), { center: () => [6.9569, 50.9413], zoom: 13, height: 420, mobileHeight: 360, label: 'Interactive map' })
 
-type Pin = { id: string; place: MapPlace; role?: 'A' | 'B' }
-const start = shallowRef(props.directions?.start)
-const destination = shallowRef(props.directions?.destination)
-const mode = ref<MapMode>(props.directions?.mode ?? 'drive')
+const frame = ref<HTMLElement>()
+const map = ref<InstanceType<typeof MapCanvas>>()
+const sheets = ref<HTMLDivElement>()
+const explored = shallowRef<MapPlace>()
+const focused = shallowRef<MapPlace>()
+const planning = ref(false)
+const inspected = shallowRef<MapPinData>()
+const start = shallowRef<MapPlace>()
+const destination = shallowRef<MapPlace>()
+const mode = ref<MapMode>('drive')
 const route = shallowRef<MapRoute>()
 const loading = ref(false)
 const failed = ref(false)
 const retries = ref(0)
-const samePoint = (a: MapPlace, b: MapPlace) => a.point[0] === b.point[0] && a.point[1] === b.point[1]
-const sameEndpoint = computed(() => start.value && destination.value && samePoint(start.value, destination.value))
+const view = computed(() => planning.value ? 'route' : focused.value ? 'focus' : 'explore')
+const endpoints = computed(() => routeEndpoints(start.value, destination.value))
+const sameEndpoint = computed(() => start.value && destination.value && !endpoints.value)
+const pins = computed<MapPinData[]>(() => {
+  if (!planning.value) return focused.value ? [{ id: 'place', place: focused.value }] : []
+  const markers: MapPinData[] = []
+  if (start.value) markers.push({ id: 'start', place: start.value, role: 'A' })
+  if (destination.value && !sameEndpoint.value) markers.push({ id: 'destination', place: destination.value, role: 'B' })
+  return markers
+})
 const status = computed(() => {
-  if (!start.value || !destination.value) return 'Choose a start and destination.'
+  if (!start.value && !destination.value) return 'Choose a start and destination.'
+  if (!start.value) return 'Choose a starting point.'
+  if (!destination.value) return 'Choose a destination.'
   if (sameEndpoint.value) return 'Start and destination are the same.'
   if (loading.value) return 'Finding a route…'
   if (failed.value) return 'Directions are temporarily unavailable.'
   return mode.value === 'transit' ? 'No transit connection found.' : 'No route found for this mode.'
 })
-
-const frame = ref<HTMLDivElement>()
-const canvas = ref<HTMLDivElement>()
-const tooltip = ref<HTMLDivElement>()
-const tileUnavailable = ref(false)
-const zoomLevel = ref(0)
-const hovered = shallowRef<Pin>()
-const pinned = shallowRef<Pin>()
-const cursor = ref({ x: 0, y: 0 })
-const tooltipSize = ref({ width: 218, height: 110 })
-let map: L.Map | undefined
-let pinLayer: L.LayerGroup | undefined
-let routeLayer: L.LayerGroup | undefined
-let mapObserver: ResizeObserver | undefined
-let tooltipObserver: ResizeObserver | undefined
-let stopThemeObserver: (() => void) | undefined
-let routeAnimations: Animation[] = []
-const pinButtons = new Map<string, HTMLButtonElement>()
-
-const latLng = ([lon, lat]: MapPoint): L.LatLngTuple => [lat, lon]
-const endpoints = computed<Pin[]>(() => {
-  const pins: Pin[] = []
-  if (start.value) pins.push({ id: 'start', place: start.value, role: 'A' })
-  if (destination.value && !sameEndpoint.value) pins.push({ id: 'destination', place: destination.value, role: 'B' })
-  return pins
-})
+const suggestionLimit = computed(() => Math.min(props.height, props.mobileHeight) < 460 ? 3 : undefined)
 const viewHeights = computed(() => ({ '--map-height': `${props.height}px`, '--map-mobile-height': `${props.mobileHeight}px` }))
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
-const tooltipPosition = computed(() => {
-  const { x, y } = cursor.value
-  const { width: w, height: h } = tooltipSize.value
-  const width = frame.value?.clientWidth ?? 0
-  const height = frame.value?.clientHeight ?? 0
-  const gap = 14
-  const pad = 8
-  const positions = [[x + gap, y - h / 2], [x - gap - w, y - h / 2], [x - w / 2, y + gap], [x - w / 2, y - gap - h]] as const
-  const found = positions.find(([left, top]) => left >= pad && top >= pad && left + w <= width - pad && top + h <= height - pad)
-  const [left, top] = found ?? [clamp(x + gap, pad, width - w - pad), clamp(y - h / 2, pad, height - h - pad)]
-  return { left: `${left}px`, top: `${top}px` }
-})
 
-function pointAtCursor(event: PointerEvent, pin: Pin) {
-  if (event.pointerType === 'touch' || !frame.value) return
-  const rect = frame.value.getBoundingClientRect()
-  cursor.value = { x: event.clientX - rect.left, y: event.clientY - rect.top }
-  hovered.value = pin
+async function focusControl(selector: string) {
+  await nextTick()
+  sheets.value?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })
 }
 
-function dismissDetails() {
-  hovered.value = undefined
-  pinned.value = undefined
+function focusPlace(place: MapPlace) {
+  const entering = !focused.value
+  focused.value = place
+  explored.value = place
+  if (entering) void focusControl('[data-focus-sheet]')
 }
 
-function buildPin(pin: Pin) {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.className = 'map-pin-hit'
-  pinButtons.set(pin.id, button)
-  button.setAttribute('aria-pressed', 'false')
-  button.setAttribute('aria-label', [pin.role, pin.place.name].filter(Boolean).join(': '))
-  const symbol = document.createElement('span')
-  symbol.className = `map-pin-symbol${pin.role ? ` map-pin-${pin.role.toLowerCase()}` : ''}`
-  symbol.setAttribute('aria-hidden', 'true')
-  if (pin.role) {
-    symbol.textContent = pin.role
+function clearFocus() {
+  focused.value = undefined
+  explored.value = undefined
+  void focusControl('input[aria-label="Place search"]')
+}
+
+function openPlanner() {
+  if (!focused.value) return
+  destination.value = focused.value
+  mode.value = 'drive'
+  planning.value = true
+  void focusControl('input[aria-label="Starting point"]')
+}
+
+function closePlanner() {
+  planning.value = false
+  start.value = undefined
+  destination.value = undefined
+  explored.value = focused.value
+  void focusControl('[data-plan-route]')
+}
+
+function selectPin(pin: MapPinData) {
+  if (planning.value) {
+    inspected.value = pin
+    void focusControl('[data-place-overlay]')
   } else {
-    const icon = document.createElement('span')
-    icon.className = 'map-pin-icon'
-    render(h(MapPin, { size: 10, strokeWidth: 2.5 }), icon)
-    symbol.append(icon)
+    focusPlace(pin.place)
+    fitView()
   }
-  button.append(symbol)
-  L.DomEvent.disableClickPropagation(button)
-  button.addEventListener('pointerenter', event => pointAtCursor(event, pin))
-  button.addEventListener('pointermove', event => pointAtCursor(event, pin))
-  button.addEventListener('pointerleave', () => { if (hovered.value?.id === pin.id) hovered.value = undefined })
-  button.addEventListener('focus', () => map?.panInside(latLng(pin.place.point), { padding: [24, 28], animate: false }))
-  button.addEventListener('click', () => { pinned.value = pinned.value?.id === pin.id ? undefined : pin })
-  return L.marker(latLng(pin.place.point), {
-    keyboard: false,
-    zIndexOffset: pin.role ? 1000 : 0,
-    icon: L.divIcon({ className: 'map-pin', html: button, iconSize: [44, 44], iconAnchor: [22, 22] }),
-  })
 }
 
-function renderPins() {
-  if (!pinLayer) return
-  dismissDetails()
-  pinLayer.clearLayers()
-  pinButtons.clear()
-  const places = props.markers.filter(marker => !endpoints.value.some(pin => samePoint(marker, pin.place)))
-  for (const pin of [...places.map(place => ({ id: place.id, place })), ...endpoints.value]) buildPin(pin).addTo(pinLayer)
+async function closeDetails() {
+  const id = inspected.value?.id
+  inspected.value = undefined
+  await nextTick()
+  if (id) map.value?.focusPin(id)
+}
+
+function onEscape(event: KeyboardEvent) {
+  if (event.defaultPrevented) return
+  if (inspected.value) void closeDetails()
+  else if (planning.value) closePlanner()
+  else if (focused.value) clearFocus()
+  else return
+  event.preventDefault()
 }
 
 function fitView() {
-  if (!map) return
-  const points = [ ...endpoints.value.map(pin => pin.place.point), ...(route.value?.points ?? []) ]
-  if (points.length > 1 && !sameEndpoint.value) {
-    map.fitBounds(L.latLngBounds(points.map(latLng)), { padding: [48, 48], maxZoom: props.zoom ?? 16, animate: false })
-  } else if (points[0] || props.center) {
-    map.setView(latLng((points[0] ?? props.center)!), props.zoom ?? 14, { animate: false })
-  } else if (props.markers.length) {
-    map.fitBounds(L.latLngBounds(props.markers.map(place => latLng(place.point))), { padding: [48, 48], maxZoom: props.zoom ?? 15, animate: false })
-  } else {
-    map.setView([18, 0], props.zoom ?? 2, { animate: false })
-  }
+  if (!frame.value || !sheets.value) return
+  const active = inspected.value ? frame.value.querySelector<HTMLElement>('[data-place-overlay]') : sheets.value
+  const covered = active ? frame.value.clientHeight - active.offsetTop : 0
+  const points = inspected.value ? [inspected.value.place.point]
+    : [...pins.value.map(pin => pin.place.point), ...(route.value?.points ?? [])]
+  map.value?.fit(points, covered)
 }
 
-function stopRouteAnimation() {
-  for (const animation of routeAnimations) animation.cancel()
-  routeAnimations = []
-}
-
-function renderRoute(data?: MapRoute) {
-  if (!routeLayer) return
-  stopRouteAnimation()
-  routeLayer.clearLayers()
-  if (!data) return
-  fitView()
-  const points = data.points.map(latLng)
-  if (start.value) points.unshift(latLng(start.value.point))
-  if (destination.value) points.push(latLng(destination.value.point))
-  const layers = [
-    L.polyline(points, { color: 'var(--h-panel)', opacity: 1, weight: 8, interactive: false, className: 'map-route-casing' }),
-    L.polyline(points, { color: 'var(--map-route)', opacity: 1, weight: 5, interactive: false, className: 'map-route-line' }),
-  ]
-  for (const layer of layers) layer.addTo(routeLayer)
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  const line = layers[1]?.getElement()
-  if (!(line instanceof SVGPathElement)) return
-  const length = line.getTotalLength()
-  if (!length) return
-  const dash = `${length + 8}px`
-  for (const layer of layers) {
-    const path = layer.getElement()
-    if (!path) continue
-    const animation = path.animate([
-      { strokeDasharray: `${dash} ${dash}`, strokeDashoffset: dash, opacity: 0, offset: 0 },
-      { opacity: 1, offset: 0.02 },
-      { strokeDasharray: `${dash} ${dash}`, strokeDashoffset: '0px', opacity: 1, offset: 1 },
-    ], { duration: 800, easing: 'ease-out' })
-    routeAnimations.push(animation)
-  }
-}
-
-function observeTileTheme(element: HTMLElement, update: (theme: 'light' | 'dark') => void) {
-  const media = matchMedia('(prefers-color-scheme: dark)')
-  const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-  function brightness(value: string) {
-    if (!context || !CSS.supports('color', value)) return undefined
-    context.clearRect(0, 0, 1, 1)
-    context.fillStyle = value
-    context.fillRect(0, 0, 1, 1)
-    const [red = 0, green = 0, blue = 0, alpha = 0] = context.getImageData(0, 0, 1, 1).data
-    return alpha === 255 ? (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255 : undefined
-  }
-  function refresh() {
-    const style = getComputedStyle(element)
-    const background = brightness(style.getPropertyValue('--background').trim())
-    const foreground = brightness(style.getPropertyValue('--h-fg').trim())
-    const dark = background !== undefined ? background < 0.5 : foreground !== undefined ? foreground > 0.5 : media.matches
-    update(dark ? 'dark' : 'light')
-  }
-  const observer = new MutationObserver(refresh)
-  for (let ancestor: HTMLElement | null = element; ancestor; ancestor = ancestor.parentElement) {
-    observer.observe(ancestor, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] })
-  }
-  observer.observe(document.head, { subtree: true, childList: true, characterData: true })
-  media.addEventListener('change', refresh)
-  refresh()
-  return () => {
-    observer.disconnect()
-    media.removeEventListener('change', refresh)
-  }
-}
-
-watch([start, destination, mode, retries], async ([from, to, travelMode], _, onCleanup) => {
+watch([planning, endpoints, mode, retries], async ([enabled, points, travelMode], _, onCleanup) => {
   route.value = undefined
   failed.value = false
   loading.value = false
-  if (!from || !to || samePoint(from, to)) return
+  if (!enabled || !points) return
   const request = new AbortController()
   onCleanup(() => request.abort())
   loading.value = true
   try {
-    const result = await loadRoute(travelMode, from.point, to.point, AbortSignal.any([request.signal, AbortSignal.timeout(16000)]))
+    const result = await loadRoute(travelMode, ...points, AbortSignal.any([request.signal, AbortSignal.timeout(16000)]))
     if (!request.signal.aborted) route.value = result
   } catch {
     if (!request.signal.aborted) failed.value = true
   } finally {
     if (!request.signal.aborted) loading.value = false
   }
-}, { immediate: Boolean(props.directions) })
-watch([endpoints, () => props.markers], () => { renderPins(); fitView() })
-watch(route, renderRoute)
-watch(pinned, (pin, previous) => {
-  if (previous) pinButtons.get(previous.id)?.setAttribute('aria-pressed', 'false')
-  if (pin) pinButtons.get(pin.id)?.setAttribute('aria-pressed', 'true')
-})
-watch(tooltip, element => {
-  tooltipObserver?.disconnect()
-  if (!element) return
-  tooltipObserver = new ResizeObserver(([entry]) => {
-    if (entry) tooltipSize.value = { width: element.offsetWidth, height: element.offsetHeight }
-  })
-  tooltipObserver.observe(element)
 })
 
-onMounted(() => {
-  if (!canvas.value) return
-  const instance = L.map(canvas.value, {
-    attributionControl: false, zoomControl: false, minZoom: 2, maxZoom: 19,
-    zoomAnimation: false, markerZoomAnimation: false, worldCopyJump: true,
-  })
-  map = instance
-  const tileUrls = (theme: 'light' | 'dark') => {
-    const style = theme === 'dark' ? 'Dark_Gray' : 'Light_Gray'
-    const base = `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${style}_Base/MapServer/tile/{z}/{y}/{x}`
-    const labels = `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${style}_Reference/MapServer/tile/{z}/{y}/{x}`
-    return { base, labels }
-  }
-  const tiles = L.tileLayer(tileUrls('light').base, { maxZoom: 19 })
-  const labels = L.tileLayer(tileUrls('light').labels, { maxZoom: 19 })
-  stopThemeObserver = observeTileTheme(canvas.value, theme => {
-    const urls = tileUrls(theme)
-    tiles.setUrl(urls.base)
-    labels.setUrl(urls.labels)
-  })
-  let errors = 0
-  const tileError = () => { errors++; tileUnavailable.value = errors > 0 }
-  const tileLoad = () => { if (errors === 0) tileUnavailable.value = false }
-  tiles.on('loading', () => { errors = 0 })
-  labels.on('loading', () => { errors = 0 })
-  tiles.on('tileerror', tileError)
-  labels.on('tileerror', tileError)
-  tiles.on('load', tileLoad)
-  labels.on('load', tileLoad)
-  tiles.addTo(instance)
-  labels.addTo(instance)
-  routeLayer = L.layerGroup().addTo(instance)
-  pinLayer = L.layerGroup().addTo(instance)
-  instance.on('click', dismissDetails)
-  instance.on('movestart', () => {
-    hovered.value = undefined
-    stopRouteAnimation()
-  })
-  instance.on('zoomend', () => { zoomLevel.value = instance.getZoom() })
-  fitView()
-  renderPins()
-  renderRoute(route.value)
-  mapObserver = new ResizeObserver(() => instance.invalidateSize({ pan: false }))
-  mapObserver.observe(canvas.value)
-})
-
-onBeforeUnmount(() => {
-  mapObserver?.disconnect()
-  tooltipObserver?.disconnect()
-  stopThemeObserver?.()
-  stopRouteAnimation()
-  map?.remove()
-})
+watch([pins, inspected, route], ([nextPins, details, nextRoute], [previousPins, previousDetails, previousRoute]) => {
+  if (details !== previousDetails || (!details && (nextPins !== previousPins || nextRoute))) fitView()
+  if (nextRoute !== previousRoute) map.value?.drawRoute(nextRoute, endpoints.value)
+}, { flush: 'post' })
 </script>
 
 <template>
-  <section class="map-view min-w-0 rounded-lg border border-border bg-card text-card-foreground shadow-sm" :aria-label="label">
-    <div ref="frame" class="map-frame relative isolate overflow-clip rounded-t-[inherit] bg-muted" :style="viewHeights" @pointerleave="hovered = undefined" @keydown.esc="dismissDetails">
-      <div ref="canvas" class="map-canvas absolute inset-0 z-0 !bg-muted" role="group" :aria-label="label" />
-      <div class="absolute top-2.5 right-2.5 z-10 grid divide-y divide-border rounded-md border border-border bg-card text-card-foreground shadow-sm">
-        <Button type="button" variant="ghost" size="icon" class="size-11" aria-label="Zoom in" title="Zoom in" :disabled="zoomLevel >= 19" @click="map?.zoomIn()"><Plus aria-hidden="true" /></Button>
-        <Button type="button" variant="ghost" size="icon" class="size-11" aria-label="Zoom out" title="Zoom out" :disabled="zoomLevel <= 2" @click="map?.zoomOut()"><Minus aria-hidden="true" /></Button>
-        <Button type="button" variant="ghost" size="icon" class="size-11" aria-label="Reset map view" title="Reset map view" @click="fitView"><LocateFixed aria-hidden="true" /></Button>
-      </div>
-      <p v-if="tileUnavailable" class="pointer-events-none absolute bottom-2.5 left-2.5 z-10 rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground" role="status">Some map tiles are unavailable.</p>
-      <Card v-if="pinned" class="absolute bottom-2.5 left-2.5 z-20 w-60 max-w-[calc(100%-1.25rem)] rounded-lg border border-border p-2.5 pr-12 shadow-sm ring-0" aria-live="polite">
-        <MapPlaceDetails :place="pinned.place" :role="pinned.role" />
-        <Button type="button" variant="ghost" size="icon" class="absolute top-0 right-0 size-11" aria-label="Close place details" @click="pinned = undefined"><X aria-hidden="true" /></Button>
-      </Card>
-      <div v-if="hovered && !pinned" ref="tooltip" class="pointer-events-none absolute z-30 w-[218px] max-w-[calc(100%-1rem)] rounded-lg border border-border bg-popover p-2.5 shadow-sm"
-        :style="tooltipPosition" role="tooltip">
-        <MapPlaceDetails :place="hovered.place" :role="hovered.role" />
-      </div>
+  <section ref="frame" class="map-frame relative isolate min-w-0 overflow-hidden rounded-[10px] border border-border bg-card"
+    :style="viewHeights" :data-map-view="view" :aria-label="label" @keydown.esc="onEscape">
+    <MapCanvas ref="map" :label="label" :center="center" :zoom="zoom" :pins="pins" :active-pin="inspected?.id ?? (focused && !planning ? 'place' : undefined)"
+      @select="selectPin" @reset="fitView" />
+
+    <div ref="sheets" class="map-sheets pointer-events-none absolute inset-x-0 bottom-0 z-20 grid">
+      <Transition name="map-sheet">
+        <Card v-if="!planning" :key="view" data-focus-sheet :tabindex="focused ? -1 : undefined"
+          :class="focused
+            ? 'pointer-events-auto col-start-1 row-start-1 grid w-full min-w-0 overflow-hidden rounded-t-xl rounded-b-none border-0 border-t border-border bg-card p-0 shadow-sm ring-0 outline-none'
+            : 'pointer-events-auto col-start-1 row-start-1 mx-auto mb-4 grid w-[calc(100%-1.25rem)] max-w-xl min-w-0 overflow-visible rounded-lg border border-border bg-card p-2.5 shadow-sm ring-0'">
+          <div :class="focused ? 'mx-auto grid w-full max-w-xl gap-2 px-2.5 py-3' : 'min-w-0'">
+            <MapAddressField v-model="explored" label="Place search" placeholder="Search addresses or places" :limit="suggestionLimit" @select="focusPlace">
+              <template v-if="focused" #action>
+                <Button type="button" variant="ghost" size="icon" class="absolute top-0 right-0 size-11 text-muted-foreground"
+                  aria-label="Clear place focus" title="Clear focus" @click="clearFocus"><X aria-hidden="true" /></Button>
+              </template>
+            </MapAddressField>
+            <template v-if="focused">
+              <Separator />
+              <div class="flex min-w-0 flex-wrap items-center justify-between gap-2 px-0.5 pb-0.5">
+                <MapPlaceDetails class="min-w-0 flex-[1_1_10rem]" :place="focused" />
+                <Button type="button" class="h-11 shrink-0 px-3" data-plan-route @click="openPlanner"><Route aria-hidden="true" />Route</Button>
+              </div>
+            </template>
+          </div>
+        </Card>
+        <Card v-else-if="!inspected" key="route" data-route-sheet
+          class="pointer-events-auto col-start-1 row-start-1 grid w-full min-w-0 overflow-hidden rounded-t-xl rounded-b-none border-0 border-t border-border bg-card p-0 shadow-sm ring-0">
+          <div class="mx-auto w-full max-w-xl px-2.5 py-3">
+            <MapDirections v-model:start="start" v-model:destination="destination" v-model:mode="mode"
+              :route="route" :status="status" :failed="failed" :loading="loading" :suggestion-limit="suggestionLimit" @retry="retries++" @close="closePlanner" />
+          </div>
+        </Card>
+      </Transition>
     </div>
-    <MapDirections v-if="directions" v-model:start="start" v-model:destination="destination" v-model:mode="mode"
-      :route="route" :status="status" :failed="failed" :loading="loading" @retry="retries++" />
-    <footer class="border-t border-border px-3 py-1.5 text-[10px] leading-tight text-muted-foreground">
-      <span><a href="https://www.esri.com/" class="hover:underline focus-visible:underline" target="_blank" rel="noopener noreferrer">Tiles © Esri</a> — Esri, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright" class="hover:underline focus-visible:underline" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a><span v-if="directions"> · Routing: OSM.de · Transitous</span></span>
+
+    <Transition name="map-sheet">
+      <Card v-if="inspected" data-place-overlay tabindex="-1" class="pointer-events-auto absolute inset-x-0 bottom-0 z-30 w-full min-w-0 overflow-hidden rounded-t-xl rounded-b-none border-0 border-t border-border bg-card p-0 shadow-sm ring-0 outline-none" aria-live="polite">
+        <div class="relative mx-auto w-full max-w-xl px-2.5 py-3 pr-14">
+          <MapPlaceDetails :place="inspected.place" :role="inspected.role" />
+          <Button type="button" variant="ghost" size="icon" class="absolute top-2 right-2 size-11" aria-label="Close place details" @click="closeDetails"><X aria-hidden="true" /></Button>
+        </div>
+      </Card>
+    </Transition>
+
+    <footer class="absolute top-2.5 left-2.5 z-10 max-w-[calc(100%-4.5rem)] rounded-md border border-border bg-card/90 px-2 py-1 text-[11px] leading-tight text-muted-foreground shadow-sm">
+      <a href="https://www.esri.com/" class="hover:underline focus-visible:underline" target="_blank" rel="noopener noreferrer">Tiles © Esri</a> — Esri, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright" class="hover:underline focus-visible:underline" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
     </footer>
   </section>
 </template>
 
 <style scoped>
-.map-view { --map-route: oklch(0.52 0.18 252); }
 .map-frame { height: var(--map-mobile-height); }
 @container (min-width: 620px) { .map-frame { height: var(--map-height); } }
-.map-canvas { overflow: clip; }
-.map-canvas :deep(.leaflet-marker-icon) { background: none; border: 0; }
-.map-canvas :deep(.map-pin-hit) {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  cursor: pointer;
-  border: 0;
-  background: transparent;
-}
-.map-canvas :deep(.map-pin-symbol) {
-  display: grid;
-  width: 22px;
-  height: 22px;
-  place-items: center;
-  border: 2px solid oklch(0.94 0 0);
-  border-radius: 50%;
-  background: oklch(0.24 0.01 252);
-  color: oklch(0.99 0 0);
-  box-shadow: 0 1px 3px oklch(0 0 0 / 35%);
-  font: 700 12px/1 system-ui;
-  transform-origin: center;
-  transition: scale 130ms ease;
-}
-.map-canvas :deep(.map-pin-icon) { display: grid; place-items: center; }
-.map-canvas :deep(.map-pin-icon svg) { width: 12px; height: 12px; }
-.map-canvas :deep(.map-pin-a), .map-canvas :deep(.map-pin-b) { width: 27px; height: 27px; }
-.map-canvas :deep(.map-pin-b) { background: var(--map-route); color: oklch(0.99 0 0); }
-.map-canvas :deep(.map-pin-hit:hover .map-pin-symbol), .map-canvas :deep(.map-pin-hit:active .map-pin-symbol), .map-canvas :deep(.map-pin-hit[aria-pressed=true] .map-pin-symbol) { scale: 0.88; }
-.map-canvas :deep(.map-pin-hit:focus-visible) { outline: none; }
-.map-canvas :deep(.map-pin-hit:focus-visible .map-pin-symbol) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.map-sheet-enter-active { transition: transform 230ms ease-out, opacity 180ms ease-out; }
+.map-sheet-leave-active { position: absolute; inset: auto 0 0; pointer-events: none; transition: opacity 140ms ease-out; }
+.map-sheet-enter-from { transform: translateY(100%); opacity: 0; }
+.map-sheet-leave-to { opacity: 0; }
 </style>

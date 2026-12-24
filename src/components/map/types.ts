@@ -25,8 +25,8 @@ export interface MapRoute {
   transitLines?: readonly string[]
 }
 
-export interface MapDirectionsOptions {
-  start?: MapPlace
-  destination?: MapPlace
-  mode?: MapMode
+export interface MapPinData {
+  id: string
+  place: MapPlace
+  role?: 'A' | 'B'
 }

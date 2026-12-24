@@ -1,4 +1,4 @@
-import type { MapMarker, MapMode, MapPoint, MapRoute } from './types'
+import type { MapMarker, MapMode, MapPlace, MapPoint, MapRoute } from './types'
 
 interface PhotonFeature {
   geometry?: { type: string; coordinates?: unknown[] }
@@ -128,6 +128,13 @@ async function transitRoute(start: MapPoint, end: MapPoint, signal: AbortSignal)
     distanceMeters: distances.every(distance => distance !== undefined && Number.isFinite(distance))
       ? distances.reduce<number>((total, distance) => total + (distance ?? 0), 0) : undefined,
   }
+}
+
+export function routeEndpoints(start?: MapPlace, destination?: MapPlace): [MapPoint, MapPoint] | undefined {
+  if (!start || !destination) return undefined
+  const [lon, lat] = start.point
+  if (lon === destination.point[0] && lat === destination.point[1]) return undefined
+  return [start.point, destination.point]
 }
 
 export async function loadRoute(mode: MapMode, start: MapPoint, end: MapPoint, signal: AbortSignal): Promise<MapRoute | undefined> {

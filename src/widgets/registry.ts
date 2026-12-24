@@ -219,8 +219,8 @@ export const widgets: WidgetEntry[] = [
   },
   {
     slug: 'map-demo',
-    title: 'Interactive map',
-    lead: 'Find addresses as you type and compare driving, cycling, walking and transit routes',
+    title: 'Explore Map',
+    lead: 'Find a place, then plan a route by car, bike, foot or transit',
     group: 'Templates & Canvases',
     component: MapDemo,
   },

@@ -4,15 +4,16 @@ import { Clock, Phone } from '@lucide/vue'
 import type { MapPlace } from './types'
 
 const props = defineProps<{ place: MapPlace; role?: 'A' | 'B' }>()
-const street = computed(() => [props.place.street, props.place.houseNumber].filter(Boolean).join(' ') || props.place.address)
+const street = computed(() => [props.place.street, props.place.houseNumber].filter(Boolean).join(' '))
 const locality = computed(() => [props.place.postcode, props.place.city].filter(Boolean).join(' '))
 </script>
 
 <template>
-  <div class="min-w-0 wrap-break-word text-[11px] leading-snug text-muted-foreground">
-    <p v-if="role" class="mb-0.5 font-semibold text-primary">{{ role === 'A' ? 'Route start' : 'Route destination' }}</p>
-    <p class="mb-0.5 text-sm font-semibold text-foreground">{{ place.name }}</p>
-    <p v-if="street">{{ street }}</p>
+  <div class="min-w-0 wrap-break-word text-[13px] leading-snug text-muted-foreground">
+    <p v-if="role" class="mb-1 text-xs font-medium text-muted-foreground">{{ role === 'A' ? 'Route start' : 'Route destination' }}</p>
+    <h3 class="mb-0.5 text-[15px] font-semibold text-foreground">{{ place.name }}</h3>
+    <p v-if="street && street !== place.name">{{ street }}</p>
+    <p v-else-if="!street && !locality && place.address">{{ place.address }}</p>
     <p v-if="locality">{{ locality }}</p>
     <p v-if="place.district">{{ place.district }}</p>
     <div v-if="place.hours?.length || place.phone" class="mt-1.5 grid gap-1 border-t border-border pt-1.5">

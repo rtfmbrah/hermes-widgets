@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
-import { LoaderCircle, X } from '@lucide/vue'
+import { LoaderCircle, Search, X } from '@lucide/vue'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { searchPlaces } from './services'
 import type { MapMarker, MapPlace } from './types'
 
-const props = defineProps<{ label: string; badge: 'A' | 'B' }>()
+const props = defineProps<{ label: string; placeholder: string; badge?: 'A' | 'B'; limit?: number }>()
+const emit = defineEmits<{ select: [place: MapMarker] }>()
 const place = defineModel<MapPlace | undefined>()
 const id = useId()
 const field = ref<HTMLDivElement>()
@@ -54,7 +55,7 @@ async function search() {
   try {
     const matches = await searchPlaces(query.value.trim(), AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]))
     if (controller.signal.aborted) return
-    results.value = matches
+    results.value = matches.slice(0, props.limit ?? matches.length)
     state.value = 'ready'
   } catch {
     if (!controller.signal.aborted) state.value = 'error'
@@ -72,6 +73,7 @@ function choose(result: MapMarker) {
   query.value = result.name
   reset()
   focusInput()
+  emit('select', result)
 }
 
 function keydown(event: KeyboardEvent) {
@@ -102,36 +104,41 @@ onBeforeUnmount(reset)
 <template>
   <div ref="field" class="relative min-w-0" :class="expanded && 'z-20'" @focusout="onBlur">
     <div class="relative">
-      <label :for="id" aria-hidden="true" class="absolute inset-y-0 left-0 z-10 grid w-9 place-items-center text-xs font-semibold text-muted-foreground">{{ badge }}</label>
+      <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-0 grid w-9 place-items-center text-xs font-semibold text-muted-foreground">
+        <template v-if="badge">{{ badge }}</template>
+        <Search v-else class="size-4" />
+      </span>
       <Input
-        :id="id" :model-value="query" :aria-label="props.label" :placeholder="`${label} address`"
-        class="h-11 truncate pr-11 pl-9 text-base text-foreground @min-[620px]:text-sm"
+        :id="id" :model-value="query" :aria-label="props.label" :placeholder="placeholder"
+        class="h-11 truncate pr-11 pl-9 text-base text-foreground @min-[620px]:text-[13px]"
         role="combobox" autocomplete="off" enterkeyhint="done" aria-autocomplete="list"
         aria-haspopup="listbox" :aria-expanded="expanded" :aria-controls="`${id}-results`"
         :aria-activedescendant="expanded && active >= 0 ? `${id}-option-${active}` : undefined"
-        @update:model-value="update" @keydown="keydown"
+        @update:model-value="update" @keydown="keydown" @focus="open = canSearch"
       />
-      <Button v-if="query" type="button" variant="ghost" size="icon" class="absolute top-0 right-0 size-11 text-muted-foreground"
-        :aria-label="`Clear ${label.toLowerCase()} address`" title="Clear address" @click="update(''); focusInput()">
-        <X aria-hidden="true" />
-      </Button>
+      <slot name="action" :clear="() => { update(''); focusInput() }">
+        <Button v-if="query" type="button" variant="ghost" size="icon" class="absolute top-0 right-0 size-11 text-muted-foreground"
+          :aria-label="`Clear ${label.toLowerCase()}`" title="Clear" @click="update(''); focusInput()">
+          <X aria-hidden="true" />
+        </Button>
+      </slot>
     </div>
-    <Card v-show="expanded" class="absolute inset-x-0 bottom-full mb-1 block rounded-lg border border-border bg-popover p-0 text-popover-foreground shadow-sm ring-0">
-      <ul :id="`${id}-results`" role="listbox" :aria-label="`${label} address results`" :aria-busy="state === 'loading'">
+    <Card v-show="expanded" class="absolute inset-x-0 bottom-full mb-2 block rounded-lg border border-border bg-card p-0 text-foreground shadow-sm ring-0">
+      <ul :id="`${id}-results`" role="listbox" :aria-label="`${label} suggestions`" :aria-busy="state === 'loading'">
         <li v-for="(result, index) in results" :id="`${id}-option-${index}`" :key="result.id" role="option"
           :aria-selected="active === index"
-          class="grid min-h-11 cursor-pointer content-center gap-0.5 px-3 py-1 text-sm leading-tight hover:bg-accent"
+          class="grid min-h-11 cursor-pointer content-center gap-0.5 px-3 py-1 text-[13px] leading-tight hover:bg-accent"
           :class="active === index && 'bg-accent text-accent-foreground'"
           @mousedown.prevent @click="choose(result)">
           <span class="truncate font-medium">{{ result.name }}</span>
-          <span class="truncate text-xs text-muted-foreground">{{ result.address }}</span>
+          <span v-if="result.address" class="truncate text-xs text-muted-foreground">{{ result.address }}</span>
         </li>
       </ul>
       <p v-if="state === 'loading'" class="flex items-center gap-2 p-3 text-sm text-muted-foreground" role="status">
-        <LoaderCircle class="size-4 shrink-0 animate-spin" aria-hidden="true" />Searching addresses…
+        <LoaderCircle class="size-4 shrink-0 animate-spin" aria-hidden="true" />Searching…
       </p>
       <p v-else-if="state === 'error'" class="px-3 py-3 text-sm" role="status">Search unavailable. Try again.</p>
-      <p v-else-if="state === 'ready' && !results.length" class="px-3 py-3 text-sm text-muted-foreground" role="status">No addresses found.</p>
+      <p v-else-if="state === 'ready' && !results.length" class="px-3 py-3 text-sm text-muted-foreground" role="status">No places found.</p>
       <span v-else-if="state === 'ready'" class="sr-only" role="status">{{ results.length }} results. Use the arrow keys to browse.</span>
     </Card>
   </div>

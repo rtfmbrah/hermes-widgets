@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { decodePolyline, searchPlaces } from '../src/components/map/services.ts'
+import { decodePolyline, routeEndpoints, searchPlaces } from '../src/components/map/services.ts'
 
 test('converts encoded latitude and longitude to map coordinates at the supplied precision', () => {
   assert.deepEqual(decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@', 5), [
@@ -41,4 +41,13 @@ test('does not request short queries or reuse a result after abort', async t => 
   assert.deepEqual(await searchPlaces(' a ', new AbortController().signal), [])
   await assert.rejects(searchPlaces('Berlin', AbortSignal.abort()), { name: 'AbortError' })
   assert.equal(fetch.mock.callCount(), 0)
+})
+
+test('requires two distinct selected places before routing', () => {
+  const start = { name: 'Start', point: [6.9, 50.9] }
+  const destination = { name: 'Destination', point: [7, 51] }
+  assert.equal(routeEndpoints(undefined, destination), undefined)
+  assert.equal(routeEndpoints(start, undefined), undefined)
+  assert.equal(routeEndpoints(start, { ...destination, point: [...start.point] }), undefined)
+  assert.deepEqual(routeEndpoints(start, destination), [start.point, destination.point])
 })
