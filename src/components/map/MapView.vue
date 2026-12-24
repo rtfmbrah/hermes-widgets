@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { Route, X } from '@lucide/vue'
+import { Navigation, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
@@ -8,8 +8,8 @@ import MapAddressField from './MapAddressField.vue'
 import MapCanvas from './MapCanvas.vue'
 import MapDirections from './MapDirections.vue'
 import MapPlaceDetails from './MapPlaceDetails.vue'
-import { loadRoute, routeEndpoints } from './services'
-import type { MapMode, MapPinData, MapPlace, MapPoint, MapRoute } from './types'
+import { loadRoute, routeEndpoints, searchPlacesInBounds } from './services'
+import type { MapMarker, MapMode, MapPinData, MapPlace, MapPoint, MapRoute } from './types'
 
 const props = withDefaults(defineProps<{
   center?: MapPoint
@@ -19,6 +19,7 @@ const props = withDefaults(defineProps<{
   label?: string
   places?: MapPlace[]
   placesLabel?: string
+  areaSearchEndpoint?: string
 }>(), { center: () => [6.9569, 50.9413], zoom: 13, height: 420, mobileHeight: 360, label: 'Interactive map', places: () => [] })
 
 const map = ref<InstanceType<typeof MapCanvas>>()
@@ -28,6 +29,11 @@ const sheetHeight = ref<number>()
 const searchPlace = shallowRef<MapPlace>()
 const results = shallowRef<MapPlace[]>([...props.places])
 const generated = ref(results.value.length > 0)
+const areaSearch = shallowRef<{ query: string; selected?: MapMarker }>()
+const searchStatus = ref('')
+const submitting = ref(false)
+let areaRequest: AbortController | undefined
+let moveTimer: ReturnType<typeof setTimeout> | undefined
 const focused = shallowRef<MapPlace | null>(null)
 const planning = ref(false)
 const inspected = shallowRef<MapPinData>()
@@ -84,7 +90,76 @@ function searchCenter() {
   return map.value?.centerPoint() ?? props.center
 }
 
+function cancelAreaSearch() {
+  clearTimeout(moveTimer)
+  areaRequest?.abort()
+  areaRequest = undefined
+  submitting.value = false
+}
+
+function clearResults() {
+  cancelAreaSearch()
+  areaSearch.value = undefined
+  searchStatus.value = ''
+  generated.value = false
+  results.value = []
+  void nextTick(fitView)
+}
+
+function editSearch(query: string) {
+  cancelAreaSearch()
+  searchStatus.value = ''
+  if (!query && !focused.value) clearResults()
+}
+
+async function runAreaSearch(search: { query: string; selected?: MapMarker }, refresh = false) {
+  cancelAreaSearch()
+  const bounds = map.value?.bounds()
+  const endpoint = props.areaSearchEndpoint
+  if (!bounds || !endpoint) return
+  const request = new AbortController()
+  areaRequest = request
+  submitting.value = !refresh
+  if (!refresh) searchStatus.value = ''
+  try {
+    const places = await searchPlacesInBounds(endpoint, search.query, bounds, searchCenter(), request.signal, search.selected)
+    if (request.signal.aborted) return
+    if (refresh) {
+      results.value = places
+      searchStatus.value = places.length ? '' : 'No places found in this map area.'
+    } else {
+      areaSearch.value = search
+      showResults(places)
+      searchStatus.value = places.length ? '' : 'No places found in this map area.'
+    }
+  } catch {
+    if (!request.signal.aborted && !refresh) searchStatus.value = 'Search unavailable. Try again.'
+  } finally {
+    if (areaRequest === request) {
+      areaRequest = undefined
+      submitting.value = false
+    }
+  }
+}
+
+function submitSearch(query: string, selected?: MapMarker) {
+  void runAreaSearch({ query, selected })
+}
+
+function chooseWithoutAreaSearch(place?: MapPlace) {
+  if (place && !props.areaSearchEndpoint) showResults([place])
+}
+
+function movedMap() {
+  const search = areaSearch.value
+  if (!search || focused.value || planning.value || submitting.value) return
+  cancelAreaSearch()
+  moveTimer = setTimeout(() => void runAreaSearch(search.selected ? { query: search.selected.name } : search, true), 350)
+}
+
 function focusPlace(place: MapPlace) {
+  cancelAreaSearch()
+  searchStatus.value = ''
   if (focused.value === place) fitView()
   focused.value = place
   searchPlace.value = place
@@ -95,13 +170,15 @@ function showResults(places: MapPlace[]) {
   generated.value = false
   results.value = places
   focused.value = null
+  searchPlace.value = undefined
   if (places.length === 1 && places[0]) focusPlace(places[0])
+  else if (places.length > 1) void nextTick(fitView)
 }
 
 function clearFocus() {
   focused.value = null
   searchPlace.value = undefined
-  if (!generated.value && results.value.length === 1) results.value = []
+  if (!generated.value && results.value.length === 1) clearResults()
   void focusControl('input[aria-label="Place search"]')
 }
 
@@ -163,7 +240,10 @@ onMounted(() => {
   observer = new ResizeObserver(measureSheet)
   observer.observe(content.value)
 })
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  cancelAreaSearch()
+})
 
 watch([planning, endpoints, mode, retries], async ([enabled, points, travelMode], _, onCleanup) => {
   route.value = undefined
@@ -183,7 +263,7 @@ watch([planning, endpoints, mode, retries], async ([enabled, points, travelMode]
   }
 })
 
-watch([pins, focused, inspected, route], ([, , , nextRoute], [, , , previousRoute]) => {
+watch([planning, start, destination, focused, inspected, route], ([, , , , , nextRoute], [, , , , , previousRoute]) => {
   fitView()
   if (nextRoute !== previousRoute) map.value?.drawRoute(nextRoute, endpoints.value)
 }, { flush: 'post' })
@@ -193,7 +273,7 @@ watch([pins, focused, inspected, route], ([, , , nextRoute], [, , , previousRout
   <section class="map-frame relative isolate min-w-0 overflow-hidden rounded-[10px] border border-border bg-card"
     :style="viewHeights" :data-map-view="view" :aria-label="label" @keydown.esc="onEscape">
     <MapCanvas ref="map" :label="label" :center="center" :zoom="zoom" :pins="pins" :active-pin="activePin"
-      @select="selectPin" @reset="fitView" />
+      @select="selectPin" @reset="fitView" @moveend="movedMap" />
 
     <div class="map-dock absolute inset-x-0 bottom-0 z-20">
       <Card data-map-sheet class="map-sheet min-w-0 overflow-hidden rounded-t-xl rounded-b-none border-0 border-t border-border bg-card p-0 shadow-sm ring-0"
@@ -202,19 +282,21 @@ watch([pins, focused, inspected, route], ([, , , nextRoute], [, , , previousRout
           <Transition name="map-content" @before-leave="deactivate">
             <div v-if="!planning" key="search" class="map-panel grid min-w-0 gap-2 px-2.5 py-3">
               <MapAddressField v-model="searchPlace" label="Place search" placeholder="Search addresses or places"
-                :search-center="searchCenter" :limit="suggestionLimit" :suggestion-target="suggestions" @results="showResults">
-                <template v-if="focused" #action="{ clear }">
+                :search-center="searchCenter" :limit="suggestionLimit" :suggestion-target="suggestions" :area-search="Boolean(areaSearchEndpoint)"
+                :restored-query="areaSearch?.selected?.name ?? areaSearch?.query" @submit="submitSearch" @edit="editSearch" @update:model-value="chooseWithoutAreaSearch">
+                <template v-if="focused" #action>
                   <Button type="button" variant="ghost" size="icon" class="absolute top-0 right-0 size-11 text-muted-foreground"
-                    aria-label="Clear place focus" title="Clear focus" @click="clear(); clearFocus()"><X aria-hidden="true" /></Button>
+                    aria-label="Clear place focus" title="Clear focus" @click="clearFocus"><X aria-hidden="true" /></Button>
                 </template>
               </MapAddressField>
+              <p v-if="submitting || searchStatus" class="px-0.5 text-[13px] text-muted-foreground" role="status">{{ submitting ? 'Searching this map area…' : searchStatus }}</p>
               <div class="relative min-w-0">
                 <Transition name="map-content" @before-leave="deactivate">
                   <div v-if="focused" :key="activePin" data-focus-content tabindex="-1" class="map-panel grid min-w-0 gap-2 outline-none">
                     <Separator />
                     <div class="flex min-w-0 flex-wrap items-center justify-between gap-2 px-0.5 pb-0.5">
                       <MapPlaceDetails class="min-w-0 flex-[1_1_10rem]" :place="focused" />
-                      <Button type="button" class="h-11 shrink-0 px-3" data-plan-route @click="openPlanner"><Route aria-hidden="true" />Route</Button>
+                      <Button type="button" class="h-11 shrink-0 px-3" data-plan-route @click="openPlanner"><Navigation aria-hidden="true" />Route</Button>
                     </div>
                   </div>
                   <p v-else-if="results.length" key="results" class="map-panel px-0.5 text-[13px] text-muted-foreground" role="status">{{ summary }}</p>

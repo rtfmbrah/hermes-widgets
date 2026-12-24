@@ -1,4 +1,4 @@
-import type { MapMarker, MapMode, MapPlace, MapPoint, MapRoute } from './types'
+import type { MapBounds, MapMarker, MapMode, MapPlace, MapPoint, MapRoute } from './types'
 
 interface PhotonFeature {
   geometry?: { type: string; coordinates?: unknown[] }
@@ -19,8 +19,6 @@ interface PhotonFeature {
 
 const addressCache = new Map<string, MapMarker[]>()
 const resultLimit = 5
-const multiResultLimit = 20
-const nearbyRadiusKm = 55
 const earthRadiusKm = 6371
 const cacheLimit = 100
 
@@ -79,33 +77,159 @@ function distanceKm([lon, lat]: MapPoint, [otherLon, otherLat]: MapPoint) {
   return 2 * earthRadiusKm * Math.asin(Math.sqrt(Math.min(1, halfChord)))
 }
 
-export function matchNearbyPlaces(query: string, center: MapPoint, candidates: MapMarker[], selected?: MapMarker) {
+interface NominatimPlace {
+  place_id: number
+  osm_type?: 'node' | 'way' | 'relation'
+  osm_id?: number
+  lat: string
+  lon: string
+  name?: string
+  display_name?: string
+  category?: string
+  type?: string
+  address?: Record<string, string> | null
+  extratags?: Record<string, string> | null
+}
+
+const poiCategories = new Set([
+  'amenity', 'shop', 'tourism', 'leisure', 'office', 'craft', 'healthcare', 'historic',
+  'sport', 'emergency', 'public_transport', 'man_made', 'aeroway',
+])
+const nominatimInterval = 1100
+const nominatimTimeout = 16000
+const markerLimit = 20
+const osmTypes = { node: 'N', way: 'W', relation: 'R' }
+
+function inBounds([lon, lat]: MapPoint, { west, south, east, north }: MapBounds) {
+  const wrapped = west + ((lon - west) % 360 + 360) % 360
+  return lat >= south && lat <= north && (lon >= west && lon <= east || wrapped <= east)
+}
+
+function mapNominatim(record: NominatimPlace): MapMarker | undefined {
+  const { osm_type, osm_id, place_id, display_name } = record
+  const address = record.address ?? {}
+  const extratags = record.extratags ?? {}
+  const phone = extratags.phone ?? extratags['contact:phone']
+  const name = record.name || display_name?.split(',')[0]?.trim()
+  const point: MapPoint = [Number(record.lon), Number(record.lat)]
+  if (!name || !record.lon || !record.lat || !point.every(Number.isFinite)
+    || Math.abs(point[0]) > 180 || Math.abs(point[1]) > 90) return
+  const id = osm_type && osmTypes[osm_type] && osm_id !== undefined
+    ? `${osmTypes[osm_type]}:${osm_id}` : `nominatim:${place_id}`
+  return {
+    id, point, name, address: display_name,
+    street: address.road, houseNumber: address.house_number, postcode: address.postcode,
+    city: address.city ?? address.town ?? address.village ?? address.municipality,
+    district: address.suburb ?? address.city_district,
+    ...(record.type && { category: record.type }),
+    ...(extratags.opening_hours && { hours: [extratags.opening_hours] }),
+    ...(phone && { phone }),
+  }
+}
+
+function nameScore(text: string, query: string) {
+  const name = normalizedName(text)
+  if (!query) return 0
+  if (name === query) return 3
+  if (name.startsWith(query)) return 2
+  const tokens = name.split(' ')
+  return query.split(' ').every(word => tokens.some(token => token.startsWith(word))) ? 1 : 0
+}
+
+function coordinateKey(place: MapMarker) {
+  return place.point.map(value => value.toFixed(6)).join(',')
+}
+
+function rankAreaResults(records: NominatimPlace[], query: string, bounds: MapBounds, center: MapPoint, selected?: MapMarker) {
+  const candidates = records.flatMap(record => {
+    const place = mapNominatim(record)
+    return place && inBounds(place.point, bounds) ? [{ place, poi: poiCategories.has(record.category ?? '') }] : []
+  })
   const name = normalizedName(query)
-  const results = selected ? [selected] : []
-  const ids = new Set(results.map(place => place.id))
-  const coordinates = new Set(results.map(place => place.point.join(',')))
-  for (const candidate of candidates) {
-    const title = normalizedName(candidate.name)
-    const category = candidate.category && normalizedName(candidate.category)
-    if (!name || (title !== name
-      && (selected || !category || (name !== category && name !== `${category}s`)))) continue
-    if (distanceKm(center, candidate.point) > nearbyRadiusKm) continue
-    const coordinate = candidate.point.join(',')
-    if (ids.has(candidate.id) || coordinates.has(coordinate)) continue
-    ids.add(candidate.id)
+  const selectedMatch = selected && candidates.find(({ place }) => place.id === selected.id
+    || coordinateKey(place) === coordinateKey(selected))?.place
+  const ranked = (candidates.some(candidate => candidate.poi) ? candidates.filter(candidate => candidate.poi) : candidates)
+    .map(({ place }) => ({ place, score: nameScore(place.name, name),
+      categoryScore: nameScore(place.category ?? '', name), distance: distanceKm(center, place.point) }))
+    .sort((a, b) => b.score - a.score || b.categoryScore - a.categoryScore || a.distance - b.distance)
+  const first = selectedMatch ?? selected
+  const ids = new Set<string>()
+  const coordinates = new Set<string>()
+  const results: MapMarker[] = []
+  for (const place of [...(first ? [first] : []), ...ranked.map(item => item.place)]) {
+    const coordinate = coordinateKey(place)
+    if (ids.has(place.id) || coordinates.has(coordinate)) continue
+    ids.add(place.id)
     coordinates.add(coordinate)
-    results.push(candidate)
+    results.push(place)
+    if (results.length === markerLimit) break
   }
   return results
 }
 
-export async function resolvePlaces(query: string, center: MapPoint, signal: AbortSignal, selected?: MapMarker) {
-  const name = selected?.name ?? query
-  const nearby = selected?.point ?? center
-  const candidates = await searchPlaces(name, signal, nearby, multiResultLimit)
-  const matches = matchNearbyPlaces(name, nearby, candidates, selected)
-  return matches.length ? matches : candidates.slice(0, 1)
+function wait(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted()
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort)
+      resolve()
+    }, ms)
+    function abort() {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    signal.addEventListener('abort', abort, { once: true })
+  })
 }
+
+export function createAreaSearch({ now = () => performance.now(), delay = wait } = {}) {
+  const cache = new Map<string, NominatimPlace[]>()
+  let lastStarted = -Infinity
+
+  return async (endpoint: string, query: string, bounds: MapBounds, center: MapPoint, signal: AbortSignal, selected?: MapMarker) => {
+    signal.throwIfAborted()
+    const text = (selected?.name ?? query).trim()
+    if (text.length < 2) return selected ? [selected] : []
+    const box = [bounds.west, bounds.north, bounds.east, bounds.south]
+    const key = JSON.stringify([endpoint, text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' '), ...box.map(value => value.toFixed(3))])
+    let records = cache.get(key)
+    if (!records) {
+      const timed = AbortSignal.any([signal, AbortSignal.timeout(nominatimTimeout)])
+      let remaining = lastStarted + nominatimInterval - now()
+      while (remaining > 0) {
+        await delay(Math.ceil(remaining), timed)
+        timed.throwIfAborted()
+        records = cache.get(key)
+        if (records) break
+        remaining = lastStarted + nominatimInterval - now()
+      }
+      if (!records) {
+        lastStarted = now()
+        records = await fetchArea(endpoint, text, box, timed)
+        if (cache.size >= cacheLimit) {
+          const oldest = cache.keys().next().value
+          if (oldest !== undefined) cache.delete(oldest)
+        }
+        cache.set(key, records)
+      }
+    }
+    return rankAreaResults(records, text, bounds, center, selected)
+  }
+}
+
+async function fetchArea(endpoint: string, query: string, box: number[], signal: AbortSignal) {
+  const params = new URLSearchParams({ q: query, format: 'jsonv2', limit: '40', viewbox: box.join(','),
+    bounded: '1', addressdetails: '1', extratags: '1', 'accept-language': 'en' })
+  const url = new URL(endpoint)
+  for (const [name, value] of params) url.searchParams.set(name, value)
+  const response = await fetch(url.toString(), { signal })
+  if (!response.ok) throw new Error(`Place search failed (${response.status})`)
+  const data = await response.json() as NominatimPlace[]
+  signal.throwIfAborted()
+  return data
+}
+
+export const searchPlacesInBounds = createAreaSearch()
 
 export function decodePolyline(encoded: string, precision: number): MapPoint[] {
   if (!Number.isInteger(precision) || precision < 0 || precision > 7) throw new Error('Invalid transit geometry')

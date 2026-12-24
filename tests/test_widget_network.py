@@ -15,21 +15,28 @@ class WidgetNetworkTests(unittest.TestCase):
         urls = [
             'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/1/1/1',
             'https://photon.komoot.io/api/',
+            'https://nominatim.openstreetmap.org/search?q=clinic',
             'https://routing.openstreetmap.de/route',
             'https://api.transitous.org/api/v1/plan',
         ]
-        data = {'innerWidth': 960, 'external': urls}
+        data = {'innerWidth': 960, 'external': urls, 'external_initial': urls[:1]}
         offline, _ = CHECK.summarize_view('desktop', data, 450, 600)
         self.assertIn('external HTTP resources', offline[0])
         online, notes = CHECK.summarize_view('desktop', data, 450, 600, allow_network=True)
         self.assertEqual([], online)
         for url in urls:
             self.assertIn(urlparse(url).hostname, notes[0])
-        for host in ('server.arcgisonline.com.example.com', 'basemaps.cartocdn.com', 'nominatim.openstreetmap.org', 'tile.openstreetmap.org'):
+        for host in ('server.arcgisonline.com.example.com', 'basemaps.cartocdn.com', 'nominatim.openstreetmap.org.example.com', 'tile.openstreetmap.org'):
             with self.subTest(host=host):
                 data['external'] = [*urls, f'https://{host}/request']
                 online, _ = CHECK.summarize_view('desktop', data, 450, 600, allow_network=True)
                 self.assertIn(host, online[0])
+
+    def test_only_basemap_requests_are_allowed_before_interaction(self):
+        urls = ['https://server.arcgisonline.com/tile', 'https://nominatim.openstreetmap.org/search?q=clinic']
+        data = {'innerWidth': 960, 'external': urls, 'external_initial': urls}
+        failures, _ = CHECK.summarize_view('desktop', data, 450, 600, allow_network=True)
+        self.assertIn('nominatim.openstreetmap.org', failures[0])
 
     def test_external_code_and_style_are_still_rejected(self):
         for html in (

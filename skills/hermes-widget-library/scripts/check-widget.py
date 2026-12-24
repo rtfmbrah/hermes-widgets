@@ -34,10 +34,12 @@ from typing import Any
 from urllib.parse import urlsplit
 
 HERMES_AGENT = Path(os.environ.get("HERMES_AGENT_DIR", "~/.hermes/hermes-agent")).expanduser()
-CHECK_VERSION = "5"
+CHECK_VERSION = "6"
+INITIAL_NETWORK_HOSTS = frozenset({"server.arcgisonline.com"})
 NETWORK_HOSTS = frozenset({
     "server.arcgisonline.com",
     "photon.komoot.io",
+    "nominatim.openstreetmap.org",
     "routing.openstreetmap.de",
     "api.transitous.org",
 })
@@ -293,6 +295,9 @@ for ITEM in ITEMS:
         probe = js(PROBE)
         capture_screenshot(str(OUT / (VIEW + '.png')))
         initial_errors = list(probe.get('errors') or [])
+        socket.send(json.dumps({'id': 4, 'method': 'Runtime.evaluate', 'params': {'expression': '0'}, 'sessionId': session_id}))
+        wait_for_cdp(socket, 4, requests)
+        probe['external_initial'] = sorted(requests)
         clicked = {'clicked': 0, 'names': []}
         if INTERACT:
             clicked = js(CLICK)
@@ -421,9 +426,12 @@ def summarize_view(
         failures.append(f"{name}: {data['unnamedButtons']} button(s) without visible text, aria-label or title")
     blocked_urls = []
     allowed_hosts: dict[str, int] = {}
-    for url in data.get("external", []):
+    external = data.get("external", [])
+    initial = set(data.get("external_initial", external))
+    for url in external:
         host = urlsplit(url).hostname
-        if allow_network and host in NETWORK_HOSTS:
+        hosts = INITIAL_NETWORK_HOSTS if url in initial else NETWORK_HOSTS
+        if allow_network and host in hosts:
             allowed_hosts[host] = allowed_hosts.get(host, 0) + 1
         else:
             blocked_urls.append(url)

@@ -1,4 +1,11 @@
 export type MapPoint = readonly [longitude: number, latitude: number]
+
+export interface MapBounds {
+  west: number
+  south: number
+  east: number
+  north: number
+}
 export type MapMode = 'drive' | 'bike' | 'walk' | 'transit'
 
 export interface MapPlace {

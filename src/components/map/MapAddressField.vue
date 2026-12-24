@@ -3,11 +3,11 @@ import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { LoaderCircle, Search, X } from '@lucide/vue'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { resolvePlaces, searchPlaces } from './services'
+import { searchPlaces } from './services'
 import type { MapMarker, MapPlace, MapPoint } from './types'
 
-const props = defineProps<{ label: string; placeholder: string; badge?: 'A' | 'B'; limit?: number; searchCenter?: () => MapPoint; suggestionTarget?: HTMLElement }>()
-const emit = defineEmits<{ results: [places: MapMarker[]] }>()
+const props = defineProps<{ label: string; placeholder: string; badge?: 'A' | 'B'; limit?: number; searchCenter?: () => MapPoint; suggestionTarget?: HTMLElement; areaSearch?: boolean; restoredQuery?: string }>()
+const emit = defineEmits<{ submit: [query: string, selected?: MapMarker]; edit: [query: string] }>()
 const place = defineModel<MapPlace | undefined>()
 const id = useId()
 const field = ref<HTMLDivElement>()
@@ -19,11 +19,13 @@ const state = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
 let request: AbortController | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 const canSearch = computed(() => query.value.trim().length >= 2 && !place.value)
-const expanded = computed(() => open.value && state.value !== 'idle')
+const allPlaces = computed(() => props.areaSearch && canSearch.value)
+const optionCount = computed(() => results.value.length + Number(allPlaces.value))
+const expanded = computed(() => open.value && (allPlaces.value || state.value !== 'idle'))
 
 watch(place, (value, previous) => {
   if (!value && query.value !== previous?.name) return
-  query.value = value?.name ?? ''
+  query.value = value?.name ?? props.restoredQuery ?? ''
   reset()
 }, { immediate: true })
 
@@ -47,35 +49,24 @@ function update(value: string | number) {
   reset()
   query.value = text
   place.value = undefined
+  emit('edit', text)
   if (!canSearch.value) return
   open.value = true
   state.value = 'loading'
   timer = setTimeout(() => void search(), 275)
 }
 
-async function search(selection?: { place?: MapMarker }) {
+async function search() {
   cancel()
   open.value = true
   state.value = 'loading'
-  if (selection) {
-    results.value = []
-    active.value = -1
-  }
   const controller = new AbortController()
   request = controller
   try {
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])
     const center = props.searchCenter?.()
-    const matches = selection && center
-      ? await resolvePlaces(query.value, center, signal, selection.place)
-      : await searchPlaces(query.value, signal, center)
+    const matches = await searchPlaces(query.value, signal, center)
     if (controller.signal.aborted) return
-    if (selection && matches.length) {
-      query.value = selection.place?.name ?? query.value.trim()
-      reset()
-      emit('results', matches)
-      return
-    }
     results.value = matches.slice(0, props.limit ?? matches.length)
     state.value = 'ready'
   } catch {
@@ -89,10 +80,16 @@ function focusInput() {
   field.value?.querySelector('input')?.focus({ preventScroll: true })
 }
 
+function submit(result?: MapMarker) {
+  query.value = result?.name ?? query.value.trim()
+  focusInput()
+  reset()
+  emit('submit', query.value, result)
+}
+
 function choose(result: MapMarker) {
-  if (props.searchCenter) {
-    focusInput()
-    void search({ place: result })
+  if (props.areaSearch) {
+    submit(result)
     return
   }
   place.value = result
@@ -107,16 +104,16 @@ function keydown(event: KeyboardEvent) {
     reset()
     event.preventDefault()
   } else if (event.key === 'Enter') {
-    const index = props.searchCenter ? active.value : Math.max(0, active.value)
+    const index = allPlaces.value ? active.value - 1 : Math.max(0, active.value)
     const result = expanded.value ? results.value[index] : undefined
     if (result) choose(result)
-    else if (props.searchCenter && canSearch.value) void search({})
+    else if (allPlaces.value) submit()
     event.preventDefault()
-  } else if (['ArrowDown', 'ArrowUp'].includes(event.key) && results.value.length) {
+  } else if (['ArrowDown', 'ArrowUp'].includes(event.key) && optionCount.value) {
     open.value = true
     const direction = event.key === 'ArrowDown' ? 1 : -1
-    active.value = active.value < 0 && direction < 0 ? results.value.length - 1
-      : (active.value + direction + results.value.length) % results.value.length
+    active.value = active.value < 0 && direction < 0 ? optionCount.value - 1
+      : (active.value + direction + optionCount.value) % optionCount.value
     event.preventDefault()
   }
 }
@@ -141,7 +138,7 @@ onBeforeUnmount(reset)
         role="combobox" autocomplete="off" enterkeyhint="done" aria-autocomplete="list"
         aria-haspopup="listbox" :aria-expanded="expanded" :aria-controls="`${id}-results`"
         :aria-activedescendant="expanded && active >= 0 ? `${id}-option-${active}` : undefined"
-        @update:model-value="update" @keydown="keydown" @focus="open = canSearch"
+        @update:model-value="update" @keydown="keydown" @focus="open = canSearch && state !== 'idle'"
       />
       <slot name="action" :clear="() => { update(''); focusInput() }">
         <Button v-if="query" type="button" variant="ghost" size="icon" class="absolute top-0 right-0 size-11 text-muted-foreground"
@@ -153,10 +150,15 @@ onBeforeUnmount(reset)
     <Teleport v-if="suggestionTarget && expanded" :to="suggestionTarget">
       <div class="pointer-events-auto overflow-hidden rounded-lg border border-border bg-card text-foreground shadow-sm">
         <ul :id="`${id}-results`" role="listbox" :aria-label="`${label} suggestions`" :aria-busy="state === 'loading'">
-          <li v-for="(result, index) in results" :id="`${id}-option-${index}`" :key="result.id" role="option"
-            :aria-selected="active === index"
+          <li v-if="allPlaces" :id="`${id}-option-0`" role="option" :aria-selected="active === 0"
+            class="grid min-h-11 cursor-pointer content-center border-b border-border px-3 py-1 text-[13px] font-medium hover:bg-accent"
+            :class="active === 0 && 'bg-accent text-accent-foreground'" @mousedown.prevent @click="submit()">
+            <span class="truncate">Search all places for “{{ query.trim() }}”</span>
+          </li>
+          <li v-for="(result, index) in results" :id="`${id}-option-${index + Number(allPlaces)}`" :key="result.id" role="option"
+            :aria-selected="active === index + Number(allPlaces)"
             class="grid min-h-11 cursor-pointer content-center gap-0.5 px-3 py-1 text-[13px] leading-tight hover:bg-accent"
-            :class="active === index && 'bg-accent text-accent-foreground'"
+            :class="active === index + Number(allPlaces) && 'bg-accent text-accent-foreground'"
             @mousedown.prevent @click="choose(result)">
             <span class="truncate font-medium">{{ result.name }}</span>
             <span v-if="result.address" class="truncate text-xs text-muted-foreground">{{ result.address }}</span>
@@ -165,9 +167,9 @@ onBeforeUnmount(reset)
         <p v-if="state === 'loading'" class="flex items-center gap-2 p-3 text-sm text-muted-foreground" role="status">
           <LoaderCircle class="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />Searching…
         </p>
-        <p v-else-if="state === 'error'" class="px-3 py-3 text-sm" role="status">Search unavailable. Try again.</p>
-        <p v-else-if="state === 'ready' && !results.length" class="px-3 py-3 text-sm text-muted-foreground" role="status">No places found.</p>
-        <span v-else-if="state === 'ready'" class="sr-only" role="status">{{ results.length }} results. Use the arrow keys to browse.</span>
+        <p v-else-if="state === 'error'" class="px-3 py-3 text-sm" role="status">{{ areaSearch ? 'Suggestions unavailable.' : 'Search unavailable. Try again.' }}</p>
+        <p v-else-if="state === 'ready' && !optionCount" class="px-3 py-3 text-sm text-muted-foreground" role="status">No places found.</p>
+        <span v-else-if="state === 'ready'" class="sr-only" role="status">{{ optionCount }} results. Use the arrow keys to browse.</span>
       </div>
     </Teleport>
   </div>

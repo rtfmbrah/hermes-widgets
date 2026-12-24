@@ -4,7 +4,7 @@ import { LocateFixed, MapPin, Minus, Plus } from '@lucide/vue'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { Button } from '@/components/ui/button'
-import type { MapPinData, MapPoint, MapRoute } from './types'
+import type { MapBounds, MapPinData, MapPoint, MapRoute } from './types'
 
 const props = defineProps<{
   label: string
@@ -13,7 +13,7 @@ const props = defineProps<{
   pins: readonly MapPinData[]
   activePin?: string
 }>()
-const emit = defineEmits<{ select: [pin: MapPinData]; reset: [] }>()
+const emit = defineEmits<{ select: [pin: MapPinData]; reset: []; moveend: [] }>()
 const canvas = ref<HTMLDivElement>()
 const tileUnavailable = ref(false)
 const minZoom = 2
@@ -21,6 +21,7 @@ const maxZoom = 19
 const focusZoom = 16
 const zoomLevel = ref(props.zoom)
 let covered = 0
+let programmatic = false
 const latLng = ([lon, lat]: MapPoint): L.LatLngTuple => [lat, lon]
 const pinButtons = new Map<string, HTMLButtonElement>()
 const pinIcons: HTMLElement[] = []
@@ -31,18 +32,30 @@ let mapObserver: ResizeObserver | undefined
 let stopThemeObserver: (() => void) | undefined
 let routeAnimations: Animation[] = []
 
-function fit(points: readonly MapPoint[], coveredHeight: number) {
-  if (!map) return
-  covered = coveredHeight
-  if (!points.length) {
-    map.setView(latLng(props.center), props.zoom, { animate: false })
-    return
+function moveProgrammatically(move: () => void) {
+  programmatic = true
+  try {
+    move()
+  } finally {
+    programmatic = false
   }
-  const padding = Math.min(coveredHeight, map.getSize().y - 128)
-  const top = Math.min(110, Math.max(36, map.getSize().y - padding - 100))
-  map.fitBounds(L.latLngBounds(points.map(latLng)), {
-    paddingTopLeft: [40, top], paddingBottomRight: [72, 24 + Math.max(0, padding)],
-    maxZoom: focusZoom, animate: false,
+}
+
+function fit(points: readonly MapPoint[], coveredHeight: number) {
+  const instance = map
+  if (!instance) return
+  covered = coveredHeight
+  moveProgrammatically(() => {
+    if (!points.length) {
+      instance.setView(latLng(props.center), props.zoom, { animate: false })
+      return
+    }
+    const padding = Math.min(coveredHeight, instance.getSize().y - 128)
+    const top = Math.min(110, Math.max(36, instance.getSize().y - padding - 100))
+    instance.fitBounds(L.latLngBounds(points.map(latLng)), {
+      paddingTopLeft: [40, top], paddingBottomRight: [72, 24 + Math.max(0, padding)],
+      maxZoom: focusZoom, animate: false,
+    })
   })
 }
 
@@ -63,7 +76,9 @@ function buildPin(pin: MapPinData) {
   }
   button.append(symbol)
   L.DomEvent.disableClickPropagation(button)
-  button.addEventListener('focus', () => map?.panInside(latLng(pin.place.point), { paddingTopLeft: [28, 24], paddingBottomRight: [28, covered + 28], animate: false }))
+  button.addEventListener('focus', () => moveProgrammatically(() => {
+    map?.panInside(latLng(pin.place.point), { paddingTopLeft: [28, 24], paddingBottomRight: [28, covered + 28], animate: false })
+  }))
   button.addEventListener('click', () => emit('select', pin))
   return L.marker(latLng(pin.place.point), {
     keyboard: false,
@@ -191,10 +206,11 @@ onMounted(() => {
   routeLayer = L.layerGroup().addTo(instance)
   pinLayer = L.layerGroup().addTo(instance)
   instance.on('movestart', stopRouteAnimation)
+  instance.on('moveend', () => { if (!programmatic) emit('moveend') })
   instance.on('zoomend', () => { zoomLevel.value = instance.getZoom() })
   fit([], 0)
   renderPins()
-  mapObserver = new ResizeObserver(() => instance.invalidateSize({ pan: false }))
+  mapObserver = new ResizeObserver(() => moveProgrammatically(() => { instance.invalidateSize({ pan: false }) }))
   mapObserver.observe(canvas.value)
 })
 
@@ -211,7 +227,12 @@ function centerPoint(): MapPoint {
   return point ? [point.lng, point.lat] : props.center
 }
 
-defineExpose({ fit, drawRoute, focusPin, centerPoint })
+function bounds(): MapBounds | undefined {
+  const box = map?.getBounds()
+  if (box) return { west: box.getWest(), south: box.getSouth(), east: box.getEast(), north: box.getNorth() }
+}
+
+defineExpose({ fit, drawRoute, focusPin, centerPoint, bounds })
 </script>
 
 <template>
