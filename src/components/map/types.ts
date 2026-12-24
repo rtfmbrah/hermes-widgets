@@ -21,6 +21,13 @@ export interface MapPlace {
   point: MapPoint
   name: string
   address?: string
+  street?: string
+  houseNumber?: string
+  postcode?: string
+  city?: string
+  district?: string
+  hours?: readonly string[]
+  phone?: string
 }
 
 export interface MapMarker extends MapPlace {
@@ -33,5 +40,23 @@ export interface MapRoute {
   end: MapPlace
   distanceMeters?: number
   durationSeconds?: number
+  label?: string
+}
+
+export interface MapRouteSelection {
+  startId: string
+  endId: string
+}
+
+export interface MapRouteOption extends MapRouteSelection {
+  points: readonly MapPoint[]
+  distanceMeters: number
+  durationSeconds: number
+}
+
+export interface MapRoutePlanner {
+  places: readonly MapMarker[]
+  routes: readonly MapRouteOption[]
+  initial: MapRouteSelection
   label?: string
 }

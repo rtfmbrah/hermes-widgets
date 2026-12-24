@@ -1,4 +1,4 @@
-import type { MapArea, MapLabel, MapLine, MapMarker, MapPoint, MapRoute } from '@/components/map/types'
+import type { MapArea, MapLabel, MapLine, MapMarker, MapPoint } from '@/components/map/types'
 
 function line(kind: MapLine['kind'], points: MapPoint[]): MapLine {
   return { kind, points }
@@ -1265,45 +1265,24 @@ export const labels: MapLabel[] = [
 ]
 
 export const markers: MapMarker[] = [
-  {"id":"osm-node-39606803","point":[6.9150847,50.9491514],"name":"Burger King","address":"Ehrenfeldgürtel 5"},
-  {"id":"osm-node-330141660","point":[6.9501126,50.9366296],"name":"Burger King (Neumarkt area)"},
-  {"id":"osm-node-504036076","point":[7.0049451,50.962115],"name":"Burger King","address":"Wiener Platz 1"},
-  {"id":"osm-node-2419064718","point":[6.9398652,50.9389318],"name":"Burger King","address":"Hohenzollernring 38-40"},
-  {"id":"osm-node-6328301433","point":[6.9984212,50.9385324],"name":"Burger King (Kalk district)"},
-  {"id":"osm-way-31026200","point":[7.0342742,50.9677727],"name":"Burger King","address":"Bergisch Gladbacher Straße 415"},
-  {"id":"osm-way-121712639","point":[7.0176937,50.9498043],"name":"Burger King","address":"Frankfurter Straße 202"},
-  {"id":"osm-way-131467929","point":[6.9662513,50.891779],"name":"Burger King","address":"Am Verteilerkreis 1"},
-  {"id":"osm-way-1036100385","point":[6.9589522,50.9433225],"name":"Burger King (Cologne Central Station)"},
+  {"id":"osm-node-39606803","point":[6.9150847,50.9491514],"name":"Burger King · Ehrenfeldgürtel 5","street":"Ehrenfeldgürtel","houseNumber":"5","postcode":"50823","city":"Köln","district":"Ehrenfeld","hours":["Sun–Thu 10:00–01:00","Fri–Sat 10:00–03:00"],"phone":"+49 221 69055090"},
+  {"id":"osm-node-330141660","point":[6.9501126,50.9366296],"name":"Burger King · Schildergasse 114-118","street":"Schildergasse","houseNumber":"114-118","postcode":"50667","city":"Köln","district":"Altstadt-Nord / Neumarktviertel","hours":["Mon–Thu 08:00–22:00","Fri–Sat 08:00–02:00","Sun 10:00–24:00"],"phone":"+49 221 27260300"},
+  {"id":"osm-node-504036076","point":[7.0049451,50.962115],"name":"Burger King · Wiener Platz 1","street":"Wiener Platz","houseNumber":"1","postcode":"51065","city":"Köln","district":"Mülheim","hours":["Mon–Sat 08:00–21:00"]},
+  {"id":"osm-node-2419064718","point":[6.9398652,50.9389318],"name":"Burger King · Hohenzollernring 38-40","street":"Hohenzollernring","houseNumber":"38-40","postcode":"50672","city":"Köln","district":"Belgisches Viertel / Neustadt-Nord","hours":["Sun–Tue & Thu 11:00–00:30","Wed 11:00–05:00","Fri–Sat 11:00–06:00"],"phone":"+49 221 2584984"},
+  {"id":"osm-node-6328301433","point":[6.9984212,50.9385324],"name":"Burger King · Kalker Hauptstraße 55","street":"Kalker Hauptstraße","houseNumber":"55","postcode":"51103","city":"Köln","district":"Kalk","hours":["Mon–Thu 10:00–20:00","Fri–Sat 10:00–21:00"],"phone":"+49 221 88045680"},
+  {"id":"osm-way-31026200","point":[7.0342742,50.9677727],"name":"Burger King · Bergisch Gladbacher Straße 415","street":"Bergisch Gladbacher Straße","houseNumber":"415","postcode":"51067","city":"Köln","district":"Holweide","hours":["Mon–Thu 09:00–02:00","Fri–Sat 09:00–04:00","Sun 10:00–02:00"],"phone":"+49 221 67038620"},
+  {"id":"osm-way-121712639","point":[7.0176937,50.9498043],"name":"Burger King · Frankfurter Straße 202","street":"Frankfurter Straße","houseNumber":"202","postcode":"51065","city":"Köln","district":"Buchheim","hours":["Sun–Thu 10:00–01:00","Fri–Sat 10:00–02:00"]},
+  {"id":"osm-way-131467929","point":[6.9662513,50.891779],"name":"Burger King · Am Verteilerkreis 1","street":"Am Verteilerkreis","houseNumber":"1","postcode":"50968","city":"Köln","district":"Marienburg","hours":["Mon–Thu 10:30–01:00","Fri–Sat 11:30–03:00","Sun 11:00–01:00"]},
+  {"id":"osm-way-1036100385","point":[6.9589522,50.9433225],"name":"Burger King · C1-Passage","street":"C1-Passage","postcode":"50667","city":"Köln","district":"Altstadt-Nord / Andreasviertel","hours":["Sun–Wed & public holidays 10:00–22:00","Thu–Sat 10:00–24:00"],"phone":"+49 221 13990038"},
 ]
 
-export const route: MapRoute = {
-  label: 'Driving route',
-  distanceMeters: 1544.1,
-  durationSeconds: 200.3,
-  start: { point: [6.957326,50.942868], name: 'Cologne Hbf', address: 'Cologne Central Station' },
-  end: { point: [6.939837,50.939007], name: "Burger King", address: "Hohenzollernring 38-40" },
-  points: [
-    [6.957326,50.942868], [6.957326,50.942868], [6.957284,50.942866], [6.957271,50.942866], [6.957134,50.942862], [6.957158,50.942589],
-    [6.956927,50.942581], [6.956679,50.942573], [6.956171,50.942557], [6.956127,50.942553], [6.956085,50.942547], [6.956021,50.942538],
-    [6.95601,50.942563], [6.955976,50.942593], [6.955919,50.942614], [6.955844,50.942616], [6.955796,50.942604], [6.955768,50.94259],
-    [6.955738,50.942563], [6.955725,50.942529], [6.955731,50.942497], [6.955758,50.942465], [6.955797,50.942443], [6.955835,50.942431],
-    [6.955851,50.942355], [6.955899,50.942227], [6.955934,50.942123], [6.956003,50.94193], [6.955986,50.941863], [6.955979,50.941839],
-    [6.955958,50.941809], [6.955853,50.941762], [6.955707,50.94172], [6.955597,50.941713], [6.955338,50.941689], [6.95504,50.941664],
-    [6.954555,50.94162], [6.954335,50.9416], [6.954056,50.941573], [6.953874,50.941576], [6.953696,50.941571], [6.953671,50.94157],
-    [6.953614,50.941569], [6.953553,50.941568], [6.953479,50.941564], [6.953144,50.941551], [6.953098,50.941549], [6.952911,50.941543],
-    [6.952795,50.941539], [6.952709,50.941536], [6.952566,50.941533], [6.952402,50.941529], [6.952297,50.941527], [6.952256,50.941526],
-    [6.952083,50.941522], [6.951933,50.941519], [6.951475,50.94151], [6.951364,50.941507], [6.951153,50.941503], [6.950918,50.941498],
-    [6.950658,50.941493], [6.950428,50.941471], [6.950027,50.941432], [6.949884,50.941418], [6.949825,50.941413], [6.949756,50.941406],
-    [6.949695,50.941401], [6.949399,50.94137], [6.949242,50.941353], [6.94881,50.9413], [6.948723,50.94129], [6.948402,50.94125],
-    [6.948235,50.941226], [6.948048,50.941199], [6.948033,50.941197], [6.947964,50.941186], [6.947905,50.941176], [6.947824,50.941163],
-    [6.947729,50.941137], [6.947636,50.941116], [6.947489,50.941092], [6.947409,50.941087], [6.947347,50.941087], [6.947262,50.941096],
-    [6.947213,50.941104], [6.947099,50.941121], [6.946993,50.941127], [6.946869,50.941131], [6.946723,50.941133], [6.946573,50.941119],
-    [6.946436,50.941097], [6.946323,50.941074], [6.946182,50.941027], [6.946112,50.941001], [6.945972,50.940948], [6.945845,50.940883],
-    [6.945543,50.940698], [6.945468,50.940615], [6.945346,50.940548], [6.945187,50.940459], [6.945009,50.94037], [6.944901,50.940333],
-    [6.944824,50.940304], [6.944595,50.940237], [6.944422,50.940189], [6.944348,50.940172], [6.944258,50.94015], [6.944126,50.940121],
-    [6.944051,50.940106], [6.943866,50.940072], [6.943641,50.940041], [6.943408,50.940019], [6.943227,50.940009], [6.943083,50.940005],
-    [6.943033,50.940005], [6.94282,50.940009], [6.942651,50.940016], [6.942577,50.940022], [6.942438,50.940034], [6.942243,50.940052],
-    [6.942102,50.940074], [6.941938,50.940106], [6.941797,50.940135], [6.941659,50.940175], [6.941401,50.940258], [6.941346,50.940276],
-    [6.941273,50.940301], [6.941163,50.940336], [6.941122,50.940281], [6.941066,50.940013], [6.940917,50.939169], [6.939837,50.939007],
-  ],
+export const station: MapMarker = {
+  id: 'cologne-hbf',
+  point: [6.9583, 50.9430],
+  name: 'Cologne Hbf',
+  street: 'Trankgasse',
+  houseNumber: '11',
+  postcode: '50667',
+  city: 'Köln',
+  district: 'Altstadt-Nord',
 }

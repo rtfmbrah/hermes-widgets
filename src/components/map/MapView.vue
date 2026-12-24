@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch, watchEffect } from 'vue'
 import { Locate, MapPin, Minus, Plus, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { useElementWidth } from '@/composables/useElementWidth'
-import type { MapArea, MapBounds, MapLabel, MapLine, MapMarker, MapPlace, MapPoint, MapRoute } from './types'
+import MapDirections from './MapDirections.vue'
+import MapPlaceDetails from './MapPlaceDetails.vue'
+import type { MapArea, MapBounds, MapLabel, MapLine, MapMarker, MapPlace, MapPoint, MapRoute, MapRoutePlanner, MapRouteSelection } from './types'
 
 const props = withDefaults(defineProps<{
   areas?: readonly MapArea[]
@@ -11,10 +13,13 @@ const props = withDefaults(defineProps<{
   labels?: readonly MapLabel[]
   markers?: readonly MapMarker[]
   route?: MapRoute
+  routePlanner?: MapRoutePlanner
   bounds?: MapBounds
   center?: MapPoint
   zoom?: number
   height?: number
+  mobileHeight?: number
+  mapTitle?: string
   label?: string
   attribution?: string
 }>(), {
@@ -26,23 +31,28 @@ const props = withDefaults(defineProps<{
   label: 'Interactive map',
 })
 
-const emit = defineEmits<{ select: [place: MapPlace | null] }>()
+const emit = defineEmits<{
+  select: [place: MapPlace | null]
+  'route-change': [selection: MapRouteSelection, route: MapRoute | undefined]
+}>()
 const { setHost, width } = useElementWidth()
 const mapPattern = useId()
+const narrow = computed(() => width.value < 520)
+const mapHeight = computed(() => narrow.value ? props.mobileHeight ?? props.height : props.height)
 const surface = ref<HTMLDivElement | null>(null)
 const activeKey = ref<string | null>(null)
 let opener: HTMLButtonElement | null = null
 
 interface Position { x: number; y: number }
 interface Camera extends Position { scale: number }
+interface Pin { key: string; place: MapPlace; role?: 'A' | 'B' }
 
 const tileSize = 256
 const maxLatitude = 85.05112878
 const defaultScale = 2 ** 13
-const fitPadding = 34
+const fitPadding = 44
 const zoomStep = 1.5
 const lineOrder = ['water', 'rail', 'road', 'major-road', 'highway'] as const
-const number = new Intl.NumberFormat('en', { maximumFractionDigits: 1 })
 
 function project([longitude, latitude]: MapPoint): Position {
   const radians = Math.max(-maxLatitude, Math.min(maxLatitude, latitude)) * Math.PI / 180
@@ -72,44 +82,44 @@ const lines = computed(() => {
   }
   return lineOrder.map(kind => ({ kind, d: groups.get(kind)?.join('') ?? '' })).filter(line => line.d)
 })
-const routePath = computed(() => props.route ? path(props.route.points) : '')
-const routeMetrics = computed(() => {
-  const route = props.route
-  if (!route) return ''
-  const metrics = []
-  if (route.distanceMeters !== undefined) {
-    const meters = route.distanceMeters
-    metrics.push(meters < 1000 ? `${number.format(meters)} m` : `${number.format(meters / 1000)} km`)
+const selection = ref<MapRouteSelection>()
+const focusRoute = ref(false)
+watch(() => props.routePlanner?.initial, initial => {
+  selection.value = initial ? { ...initial } : undefined
+  focusRoute.value = false
+}, { immediate: true })
+const route = computed<MapRoute | undefined>(() => {
+  const planner = props.routePlanner
+  if (!planner) return props.route
+  const { startId, endId } = selection.value ?? {}
+  if (!startId || !endId || startId === endId) return
+  const start = planner.places.find(place => place.id === startId)
+  const end = planner.places.find(place => place.id === endId)
+  const option = planner.routes.find(route => route.startId === startId && route.endId === endId)
+  if (!start || !end || !option || option.points.length < 2) return
+  return {
+    ...option,
+    label: planner.label,
+    start: { ...start, point: option.points[0]! },
+    end: { ...end, point: option.points[option.points.length - 1]! },
   }
-  if (route.durationSeconds !== undefined) {
-    const seconds = route.durationSeconds
-    metrics.push(seconds < 60 ? `${number.format(seconds)} sec` : `${number.format(seconds / 60)} min`)
-  }
-  return metrics.join(' · ')
 })
-
-const pins = computed(() => {
-  const markers = props.markers.map(place => ({ key: `marker:${place.id}`, place, role: '' }))
-  return props.route ? [
-    { key: 'start', place: props.route.start, role: 'A' },
-    { key: 'end', place: props.route.end, role: 'B' },
+const routePath = computed(() => route.value ? path(route.value.points) : '')
+const pins = computed<Pin[]>(() => {
+  const markers = props.markers.filter(place => !props.routePlanner || !route.value ||
+    (place.id !== selection.value?.startId && place.id !== selection.value?.endId))
+    .map(place => ({ key: `marker:${place.id}`, place }))
+  const current = route.value
+  return current ? [
+    { key: 'start', place: current.start, role: 'A' },
+    { key: 'end', place: current.end, role: 'B' },
     ...markers,
   ] : markers
 })
 const activePin = computed(() => pins.value.find(pin => pin.key === activeKey.value))
 
-const fit = computed<Camera>(() => {
-  if (props.center && props.zoom !== undefined) {
-    return { ...project(props.center), scale: 2 ** Math.max(0, Math.min(20, props.zoom)) }
-  }
-
-  const foreground = pins.value.map(pin => pin.place.point).concat(props.route?.points ?? [])
-  const points = props.bounds ?? (foreground.length ? foreground : [
-    ...props.areas.flatMap(area => area.rings.flat()),
-    ...props.lines.flatMap(line => line.points),
-    ...props.labels.map(label => label.point),
-  ])
-  if (!points.length) return { ...project(props.center ?? [0, 0]), scale: props.center ? defaultScale : 1 }
+function fitPoints(points: readonly MapPoint[], centerPoint?: MapPoint): Camera {
+  if (!points.length) return { ...project(centerPoint ?? [0, 0]), scale: centerPoint ? defaultScale : 1 }
 
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
   for (const point of points) {
@@ -119,29 +129,58 @@ const fit = computed<Camera>(() => {
     top = Math.min(top, y)
     bottom = Math.max(bottom, y)
   }
-  const center = props.center ? project(props.center) : { x: (left + right) / 2, y: (top + bottom) / 2 }
+  const center = centerPoint ? project(centerPoint) : { x: (left + right) / 2, y: (top + bottom) / 2 }
   const spanX = 2 * Math.max(Math.abs(center.x - left), Math.abs(center.x - right))
   const spanY = 2 * Math.max(Math.abs(center.y - top), Math.abs(center.y - bottom))
   const scale = Math.min(defaultScale * 4,
     Math.max(1, width.value - 2 * fitPadding) / spanX,
-    Math.max(1, props.height - 2 * fitPadding) / spanY,
+    Math.max(1, mapHeight.value - 2 * fitPadding) / spanY,
   )
   return { ...center, scale: spanX || spanY ? scale : defaultScale }
-})
+}
 
+const overview = computed<Camera>(() => {
+  if (props.center && props.zoom !== undefined) {
+    return { ...project(props.center), scale: 2 ** Math.max(0, Math.min(20, props.zoom)) }
+  }
+  const markers = props.markers.map(place => place.point)
+  const places = props.routePlanner?.places.map(place => place.point) ?? []
+  const foreground = [...markers, ...places, ...(route.value?.points ?? [])]
+  const points = props.bounds ?? (foreground.length ? foreground : [
+    ...props.areas.flatMap(area => area.rings.flat()),
+    ...props.lines.flatMap(line => line.points),
+    ...props.labels.map(label => label.point),
+  ])
+  return fitPoints(points, props.center)
+})
 const manualCamera = ref<Camera | null>(null)
-const camera = computed(() => manualCamera.value ?? fit.value)
+const camera = computed(() => manualCamera.value ?? (focusRoute.value && route.value ? fitPoints(route.value.points) : overview.value))
 const scale = computed(() => camera.value.scale)
-const zoomRange = computed(() => ({ min: fit.value.scale / 2, max: fit.value.scale * 16 }))
-const transform = computed(() => `translate(${width.value / 2} ${props.height / 2}) scale(${scale.value}) translate(${-camera.value.x} ${-camera.value.y})`)
-watch(() => [props.bounds, props.center, props.zoom], () => { manualCamera.value = null })
+const zoomRange = computed(() => ({ min: overview.value.scale / 2, max: Math.max(defaultScale * 4, overview.value.scale * 16) }))
+const transform = computed(() => `translate(${width.value / 2} ${mapHeight.value / 2}) scale(${scale.value}) translate(${-camera.value.x} ${-camera.value.y})`)
+watch(() => [props.bounds, props.center, props.zoom, props.routePlanner?.initial], resetView)
 watch(activePin, (pin, previous) => { if (!pin && previous) select(null) })
+
+function resetView() {
+  manualCamera.value = null
+  focusRoute.value = false
+  hover.value = null
+}
+
+function changeRoute(next: MapRouteSelection) {
+  if (activeKey.value !== null) select(null, undefined, false)
+  hover.value = null
+  selection.value = next
+  manualCamera.value = null
+  focusRoute.value = true
+  emit('route-change', next, route.value)
+}
 
 function screen(point: MapPoint): Position {
   const world = project(point)
   return {
     x: width.value / 2 + (world.x - camera.value.x) * scale.value,
-    y: props.height / 2 + (world.y - camera.value.y) * scale.value,
+    y: mapHeight.value / 2 + (world.y - camera.value.y) * scale.value,
   }
 }
 
@@ -152,38 +191,45 @@ const visiblePins = computed(() => {
     [0, 0], [spacing, 0], [-spacing, 0], [0, spacing], [0, -spacing],
     [spacing, spacing], [spacing, -spacing], [-spacing, spacing], [-spacing, -spacing],
   ] as const
-  const inView = ({ x, y }: Position) => x >= 18 && x <= width.value - 18 && y >= 18 && y <= props.height - 18
+  const inView = ({ x, y }: Position) => x >= 18 && x <= width.value - 18 && y >= 18 && y <= mapHeight.value - 18
   for (const pin of pins.value) {
     const anchor = screen(pin.place.point)
-    const x = anchor.x - (pin.role === 'B' ? 28 : 0)
-    const y = anchor.y - (pin.role === 'A' ? 26 : pin.role ? 0 : 7)
+    const x = anchor.x
+    const y = anchor.y - (pin.role ? 0 : 7)
     if (!inView({ x, y })) continue
-    const offset = pin.role ? undefined : offsets.find(([dx, dy]) => inView({ x: x + dx, y: y + dy }) &&
+    const offset = offsets.find(([dx, dy]) => inView({ x: x + dx, y: y + dy }) &&
       positions.every(other => Math.hypot(x + dx - other.x, y + dy - other.y) >= spacing))
     const [dx, dy] = offset ?? [0, 0]
-    positions.push({ ...pin, anchor, x: x + dx, y: y + dy, leader: Boolean(pin.role || dx || dy) })
+    positions.push({ ...pin, anchor, x: x + dx, y: y + dy, leader: Boolean(dx || dy) })
   }
   return positions
 })
 const screenLabels = computed(() => props.labels.map(label => ({ ...label, ...screen(label.point) })))
 
-function zoomBy(factor: number, anchor = { x: width.value / 2, y: props.height / 2 }) {
+function zoomBy(factor: number, anchor = { x: width.value / 2, y: mapHeight.value / 2 }) {
   const before = camera.value
   const next = Math.max(zoomRange.value.min, Math.min(zoomRange.value.max, before.scale * factor))
   const delta = 1 / before.scale - 1 / next
   manualCamera.value = {
     x: before.x + (anchor.x - width.value / 2) * delta,
-    y: before.y + (anchor.y - props.height / 2) * delta,
+    y: before.y + (anchor.y - mapHeight.value / 2) * delta,
     scale: next,
   }
 }
 
 function onWheel(event: WheelEvent) {
-  if (!event.altKey || !event.deltaY || !surface.value) return
+  if (!surface.value) return
   event.preventDefault()
+  if (!event.deltaY) return
+  hover.value = null
   const rect = surface.value.getBoundingClientRect()
-  zoomBy(event.deltaY < 0 ? 1.18 : 1 / 1.18, { x: event.clientX - rect.left, y: event.clientY - rect.top })
+  const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1)
+  const factor = Math.exp(Math.max(-120, Math.min(120, -delta)) * 0.0025)
+  zoomBy(factor, { x: event.clientX - rect.left, y: event.clientY - rect.top })
 }
+
+onMounted(() => surface.value?.addEventListener('wheel', onWheel, { passive: false }))
+onBeforeUnmount(() => surface.value?.removeEventListener('wheel', onWheel))
 
 function pan(dx: number, dy: number) {
   const before = camera.value
@@ -193,6 +239,7 @@ function pan(dx: number, dy: number) {
 const drag = ref<{ id: number; x: number; y: number } | null>(null)
 function onPointerDown(event: PointerEvent) {
   if (!surface.value || !event.isPrimary || event.button !== 0 || (event.target as Element).closest('button')) return
+  hover.value = null
   surface.value.setPointerCapture(event.pointerId)
   drag.value = { id: event.pointerId, x: event.clientX, y: event.clientY }
 }
@@ -215,62 +262,93 @@ function onKeydown(event: KeyboardEvent) {
     case 'ArrowDown': pan(0, -step); break
     case 'ArrowLeft': pan(step, 0); break
     case 'ArrowRight': pan(-step, 0); break
+    case '+':
+    case '=': zoomBy(zoomStep); break
+    case '-': zoomBy(1 / zoomStep); break
     default: return
   }
   event.preventDefault()
 }
 
-function select(key: string | null, event?: MouseEvent) {
+function select(key: string | null, event?: MouseEvent, restoreFocus = true) {
+  hover.value = null
   activeKey.value = activeKey.value === key ? null : key
   const place = activePin.value?.place ?? null
   if (place) opener = event?.currentTarget as HTMLButtonElement ?? null
-  else if (opener?.isConnected) opener.focus({ preventScroll: true })
+  else if (restoreFocus && opener?.isConnected) opener.focus({ preventScroll: true })
   emit('select', place)
 }
 
-function pinName(pin: (typeof pins.value)[number]) {
+function pinName(pin: Pin) {
   const prefix = pin.role === 'A' ? 'Route start: ' : pin.role === 'B' ? 'Route destination: ' : ''
-  const address = pin.place.address ? ` — ${pin.place.address}` : ''
-  return `${prefix}${pin.place.name}${address}`
+  const street = [pin.place.street, pin.place.houseNumber].filter(Boolean).join(' ') || pin.place.address
+  const locality = [pin.place.postcode, pin.place.city].filter(Boolean).join(' ')
+  return [prefix + pin.place.name, street, locality].filter(Boolean).join(' — ')
+}
+
+const hover = ref<(Position & { key: string }) | null>(null)
+const hoveredPin = computed(() => visiblePins.value.find(pin => pin.key === hover.value?.key))
+const hoverCard = ref<HTMLDivElement | null>(null)
+const hoverSize = ref({ width: 0, height: 0 })
+watchEffect(() => {
+  if (!hoveredPin.value || !hoverCard.value) return
+  hoverSize.value = { width: hoverCard.value.offsetWidth, height: hoverCard.value.offsetHeight }
+}, { flush: 'post' })
+
+function moveHover(key: string, event: PointerEvent) {
+  if (event.pointerType === 'touch' || drag.value || activeKey.value === key || !surface.value) return
+  const { left, top } = surface.value.getBoundingClientRect()
+  hover.value = { key, x: event.clientX - left, y: event.clientY - top }
+}
+
+const hoverStyle = computed(() => {
+  if (!hover.value) return {}
+  const { x, y } = hover.value
+  const { width: w, height: h } = hoverSize.value
+  const gap = 14
+  const pad = 8
+  const right = width.value - pad - w
+  const bottom = mapHeight.value - pad - h
+  const candidates = [
+    [x + gap, y - h / 2], [x - gap - w, y - h / 2],
+    [x - w / 2, y + gap], [x - w / 2, y - gap - h],
+  ] as const
+  const [left, top] = candidates.find(([l, t]) => l >= pad && l <= right && t >= pad && t <= bottom)
+    ?? candidates[0]
+  return {
+    left: `${Math.round(Math.max(pad, Math.min(right, left)))}px`,
+    top: `${Math.round(Math.max(pad, Math.min(bottom, top)))}px`,
+    visibility: w ? 'visible' as const : 'hidden' as const,
+  }
+})
+
+function dismissDetails() {
+  hover.value = null
+  if (activeKey.value !== null) select(null)
 }
 </script>
 
 <template>
-  <section class="min-w-0 overflow-clip rounded-xl border border-border bg-card" :aria-label="label" @keydown.esc="activePin && select(null)">
-    <div class="flex items-center justify-between gap-3 px-2.5 py-1.5">
-      <div v-if="route" class="min-w-0 flex-1 text-[11px] leading-snug text-muted-foreground">
-        <p class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span class="font-semibold text-foreground">{{ route.label ?? 'Route' }}</span>
-          <span v-if="routeMetrics" class="rounded-full bg-secondary px-2 py-0.5 font-medium text-foreground">{{ routeMetrics }}</span>
-        </p>
-        <p class="mt-0.5 break-words"><strong class="text-primary">A</strong> {{ route.start.name }} → <strong class="text-primary">B</strong> {{ route.end.name }}</p>
-      </div>
-      <div class="ml-auto flex shrink-0 gap-1" role="group" aria-label="Map controls">
-        <Button type="button" variant="outline" size="icon" aria-label="Zoom in" title="Zoom in" :disabled="scale >= zoomRange.max" @click="zoomBy(zoomStep)"><Plus aria-hidden="true" /></Button>
-        <Button type="button" variant="outline" size="icon" aria-label="Zoom out" title="Zoom out" :disabled="scale <= zoomRange.min" @click="zoomBy(1 / zoomStep)"><Minus aria-hidden="true" /></Button>
-        <Button type="button" variant="outline" size="icon" aria-label="Reset map view" title="Reset map view" @click="manualCamera = null"><Locate aria-hidden="true" /></Button>
-      </div>
-    </div>
-
-    <div :ref="setHost" class="w-full min-w-0 border-y border-border">
+  <section class="min-w-0 overflow-clip rounded-xl border border-border bg-card" :aria-label="label" @keydown.esc="dismissDetails">
+    <div :ref="setHost" class="w-full min-w-0">
       <div
         ref="surface"
         class="relative w-full touch-none select-none overflow-clip bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         :class="drag ? 'cursor-grabbing' : 'cursor-grab'"
-        :style="{ height: `${height}px` }"
+        :style="{ height: `${mapHeight}px` }"
         tabindex="0"
-        aria-label="Map canvas. Use arrow keys or drag to pan. Hold Alt while scrolling to zoom."
+        aria-label="Map canvas. Use arrow keys or drag to pan. Scroll or use plus and minus to zoom."
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
         @pointerup="stopDrag"
         @pointercancel="stopDrag"
         @lostpointercapture="stopDrag"
-        @wheel="onWheel"
+        @pointerleave="hover = null"
         @keydown.self="onKeydown"
       >
-        <svg :width="width" :height="height" :viewBox="`0 0 ${width} ${height}`" class="block" role="img" :aria-label="label">
+        <svg :width="width" :height="mapHeight" :viewBox="`0 0 ${width} ${mapHeight}`" class="block" role="img" :aria-label="label">
           <defs>
-            <pattern :id="mapPattern" patternUnits="userSpaceOnUse" :width="width" :height="height">
+            <pattern :id="mapPattern" patternUnits="userSpaceOnUse" :width="width" :height="mapHeight">
               <g :transform="transform">
                 <path v-for="(area, index) in areas" :key="index" :d="area.d" :class="`map-area-${area.kind}`" fill-rule="evenodd" />
                 <path v-for="line in lines" :key="line.kind" :d="line.d" :class="`map-line-${line.kind}`" class="map-line" vector-effect="non-scaling-stroke" />
@@ -282,7 +360,7 @@ function pinName(pin: (typeof pins.value)[number]) {
               <text v-for="(item, index) in screenLabels" :key="index" :x="item.x" :y="item.y" :class="`map-label-${item.kind ?? 'district'}`" class="map-label">{{ item.text }}</text>
             </pattern>
           </defs>
-          <rect :width="width" :height="height" :fill="`url(#${mapPattern})`" />
+          <rect :width="width" :height="mapHeight" :fill="`url(#${mapPattern})`" />
           <template v-for="pin in visiblePins" :key="pin.key">
             <g v-if="pin.leader" aria-hidden="true">
               <line :x1="pin.anchor.x" :y1="pin.anchor.y" :x2="pin.x" :y2="pin.y" :class="pin.role ? 'stroke-primary' : 'stroke-muted-foreground'" stroke-width="1.5" />
@@ -297,30 +375,45 @@ function pinName(pin: (typeof pins.value)[number]) {
           type="button"
           :variant="pin.role ? 'default' : 'ghost'"
           size="icon"
-          class="absolute -translate-x-1/2 -translate-y-1/2 rounded-full"
-          :class="pin.role ? 'size-7 border-card shadow-sm' : 'hover:bg-transparent dark:hover:bg-transparent'"
+          class="absolute size-7 -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:z-10"
+          :class="pin.role ? 'border-2 border-card shadow-sm' : 'hover:bg-transparent dark:hover:bg-transparent'"
           :style="{ left: `${pin.x}px`, top: `${pin.y}px` }"
           :aria-label="pinName(pin)"
-          :title="pinName(pin)"
           :aria-pressed="activeKey === pin.key"
+          @pointerenter="moveHover(pin.key, $event)"
+          @pointermove="moveHover(pin.key, $event)"
+          @pointerleave="hover = null"
           @click="select(pin.key, $event)"
         >
           <span v-if="pin.role" class="text-xs font-bold" aria-hidden="true">{{ pin.role }}</span>
-          <MapPin v-else class="size-6 stroke-card drop-shadow-sm" :class="activeKey === pin.key ? 'fill-primary' : 'fill-foreground'" aria-hidden="true" />
+          <MapPin v-else class="!size-6 stroke-card drop-shadow-sm" :class="activeKey === pin.key ? 'fill-primary' : 'fill-foreground'" aria-hidden="true" />
         </Button>
 
+        <h2 v-if="mapTitle" class="pointer-events-none absolute top-3 left-3 max-w-[calc(100%_-_5rem)] rounded-md border border-border bg-card px-2.5 py-1.5 text-sm font-semibold shadow-sm">{{ mapTitle }}</h2>
+        <div class="absolute top-3 right-3 z-10 grid gap-1" role="group" aria-label="Map controls">
+          <Button type="button" variant="outline" size="icon" class="bg-card shadow-sm" aria-label="Zoom in" title="Zoom in" :disabled="scale >= zoomRange.max" @click="zoomBy(zoomStep)"><Plus aria-hidden="true" /></Button>
+          <Button type="button" variant="outline" size="icon" class="bg-card shadow-sm" aria-label="Zoom out" title="Zoom out" :disabled="scale <= zoomRange.min" @click="zoomBy(1 / zoomStep)"><Minus aria-hidden="true" /></Button>
+          <Button type="button" variant="outline" size="icon" class="bg-card shadow-sm" aria-label="Reset map view" title="Reset map view" @click="resetView"><Locate aria-hidden="true" /></Button>
+        </div>
+
         <div v-if="activePin" class="absolute inset-x-2 bottom-2 z-10 flex w-fit max-w-[calc(100%_-_1rem)] items-start gap-2 rounded-lg border border-border bg-card p-2 pl-3 shadow-sm">
-          <div class="min-w-0 break-words leading-snug" role="status">
-            <p v-if="activePin.role" class="text-[10px] font-semibold text-primary">{{ activePin.role === 'A' ? 'Route start' : 'Route destination' }}</p>
-            <p class="text-xs font-semibold text-foreground">{{ activePin.place.name }}</p>
-            <p v-if="activePin.place.address" class="text-[11px] text-muted-foreground">{{ activePin.place.address }}</p>
-          </div>
+          <div class="min-w-0" role="status"><MapPlaceDetails :place="activePin.place" :role="activePin.role" /></div>
           <Button type="button" variant="ghost" size="icon-xs" aria-label="Close map details" title="Close map details" @click="select(null)"><X aria-hidden="true" /></Button>
+        </div>
+        <div
+          v-if="hoveredPin"
+          ref="hoverCard"
+          class="pointer-events-none absolute z-20 w-56 max-w-[calc(100%_-_1rem)] rounded-lg border border-border bg-card p-2.5 shadow-md"
+          :style="hoverStyle"
+          role="tooltip"
+        >
+          <MapPlaceDetails :place="hoveredPin.place" :role="hoveredPin.role" />
         </div>
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-2.5 py-1.5 text-[11px] leading-snug text-muted-foreground">
+    <MapDirections v-if="route || routePlanner" :route="route" :selection="selection" :places="routePlanner?.places" :narrow="narrow" @update:selection="changeRoute" />
+    <div v-if="markers.length || attribution || $slots.legend" class="flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5 border-t border-border px-2 py-1 text-[11px] leading-snug text-muted-foreground">
       <span><slot name="legend">{{ markers.length ? `${markers.length} ${markers.length === 1 ? 'location' : 'locations'}` : '' }}</slot></span>
       <span v-if="attribution">{{ attribution }}</span>
     </div>
@@ -336,8 +429,8 @@ function pinName(pin: (typeof pins.value)[number]) {
 .map-line-road { stroke: var(--h-mut); stroke-width: 0.75; stroke-opacity: 0.43; }
 .map-line-major-road { stroke: var(--h-mut); stroke-width: 1.1; stroke-opacity: 0.6; }
 .map-line-highway { stroke: var(--h-mut); stroke-width: 1.65; stroke-opacity: 0.8; }
-.map-route-case { stroke: var(--h-panel); stroke-width: 6; }
-.map-route { stroke: var(--h-acc); stroke-width: 3.5; }
+.map-route-case { stroke: var(--h-panel); stroke-width: 8; }
+.map-route { stroke: var(--h-acc); stroke-width: 5; }
 .map-label { fill: var(--h-fg); stroke: var(--h-panel); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; text-anchor: middle; font-size: 11px; font-weight: 500; }
 .map-label-place { font-size: 15px; font-weight: 700; }
 .map-label-water { fill: var(--h-acc); font-style: italic; }

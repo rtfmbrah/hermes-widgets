@@ -220,7 +220,7 @@ export const widgets: WidgetEntry[] = [
   {
     slug: 'map-demo',
     title: 'Burger King in Cologne',
-    lead: 'Nine locations and a driving route on an offline map',
+    lead: 'Nine locations with editable offline driving directions',
     group: 'Templates & Canvases',
     component: MapDemo,
   },
