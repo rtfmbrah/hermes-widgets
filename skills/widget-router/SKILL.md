@@ -83,7 +83,7 @@ If unsure, give the short text answer and offer the visual as a next step.
 - **Editable only when useful.** If the user wants to explore values, keep inputs; if values are illustrative, bake them in and remove controls (`EmbedDemos` pattern).
 - **Free orbit is the default for 3D viewers.** Pass `rotate-limit`, `pitch-limit`, `zoom-min`, `zoom-max` only to explainer demos; never to `ThreePlayground`/`EmbedDemos`/`MoleculeViewer`.
 - **One idea per widget.** Do not combine a calculator, a diagram and a 3D scene; split or pick the main one.
-- **Size budget.** Chat widgets should stay compact: aim for about ≤ 380 px total height at desktop chat width, no horizontal overflow, and no internal scrollbars. Mobile layouts must work at 360 px.
+- **Size budget.** Chat widgets stay compact: compact target ≤ 380 px at desktop chat width and hard check budgets 450 px desktop / 600 px mobile for single-file `::preview` payloads (taller embedded HTML/game views pass `--max-height`, e.g. 520). No horizontal overflow and no internal scrollbars; mobile layouts must work at 360 px. Verify with `make-widget.py`/`check-widget.py` from `hermes-widget-library` before attaching.
 - **Prefer an existing template.** If an existing component almost matches (function graph, compound interest, handshake, ports/adapters, monolith/microservices), pass its props or lightly adapt it before writing a new scene.
 
 ## Handoff

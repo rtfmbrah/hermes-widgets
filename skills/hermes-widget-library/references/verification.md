@@ -1,29 +1,32 @@
 # Widget verification loop
 
-Catch layout and behavior problems cheaply before spending a slow vision call. Verification runs on the Hermes agent host where the browser tooling and screenshots live; it must not depend on the repo build machine or a local VLM there. The build machine is only the library repo build/export target when changing reusable templates.
+Catch layout and behavior problems cheaply before spending a slow vision call. Verification runs on the Hermes agent host (LXC); it must not depend on peecee/the client or a local VLM there. peecee is only the library repo build/export target when changing reusable templates.
 
 ## One-command check (default)
 
-After every build/export, run on the Hermes host:
+After every build/export, run from the LXC:
 
 ```bash
-~/.hermes/widget-lib/scripts/check-widget.py /home/hermes/.hermes/widgets/<slug>.html
+python3 ~/.hermes/widget-lib/scripts/make-widget.py <source-dir> <slug>   # derived: build + lint + check + montage
+~/.hermes/widget-lib/scripts/check-widget.py /home/hermes/.hermes/widgets/<slug>.html [<second.html> ...]
 ```
 
-The script launches temporary Chromium instances through Hermes' own browser launcher, so it needs no access to the repo build machine and no separate browser service. It checks `960x900` desktop and `390x844` mobile, clicks safe controls (Download is skipped), captures both screenshots, and writes `desktop.png`, `mobile.png` and `report.json` to `~/.hermes/cache/widget-checks/<slug>/`. Runtime is roughly 12-20 s.
+The script launches temporary Chromium instances through Hermes' own browser launcher (one browser per viewport, both viewports in parallel, reused across all HTML files of a batch), so it needs no peecee access and no separate browser service. It checks `960x900` desktop and `390x844` mobile, clicks safe controls (Download is skipped), captures both screenshots, and writes `desktop.png`, `mobile.png` and `report.json` to `~/.hermes/cache/widget-checks/<slug>/`. Runtime is ~10 s for one widget, ~12-13 s for several in one call, and cached PASS results (same HTML bytes + budgets) return in under 0.2 s.
 
 Exit codes: `0` PASS, `1` FAIL, `2` tool/setup error. Read the printed failures; fix them and rerun before calling vision.
 
-- **FAIL:** horizontal page overflow, mobile layout viewport wider than 500 px (missing responsive viewport meta), widget height above `--max-height` (default 600 px), buttons without text/`aria-label`/`title`, external `http(s)` resources, JS `error`/`unhandledrejection`/`console.error`, elements extending outside the viewport.
-- **Notes (warnings, not failures):** height above the 380 px compact target, scrollable elements (intentional code views are fine), clipped content, controls clicked.
-- **Options:** `--max-height 520` for tall canvases/games, `--out-dir <dir>`, `--no-interact`, `--json`.
+- **Static lint before Chromium:** external Google Fonts, `<script src="http(s)://…">` or `<link href="http(s)://…">` in the built HTML; with `--source <dir>` also `@import url(http…)`, `bg-white`/`bg-black`/`text-white`/`text-black`, literal white/black CSS backgrounds (FAIL), plus gradients and `position: fixed` (notes).
+- **FAIL:** horizontal page overflow, mobile layout viewport wider than 500 px (missing responsive viewport meta), widget height above the view budget (desktop 450 px, mobile 600 px), buttons without text/`aria-label`/`title`, external `http(s)` resources, JS `error`/`unhandledrejection`/`console.error`, elements extending outside the viewport.
+- **Notes (warnings, not failures):** height above the 380 px compact target, scrollable elements (intentional code views are fine), clipped content, controls clicked, source-level gradient/fixed-position hints.
+- **Options:** `--max-height 520` overrides both view budgets (tall canvases/games), `--desktop-max-height`, `--mobile-max-height`, `--source <derived dir>`, `--out-dir <dir>` (single file), `--no-interact`, `--no-cache`, `--no-lint`, `--json`.
 
 The manual probe and interaction steps below remain for extra checks the script does not cover (slider value readback, dark theme tokens, games with pointer input). Do not repeat them on every intermediate patch.
 
 ## Cost model
 
-- `vision_analyze`: roughly 35-80 s per screenshot; several serial calls dominate a build.
-- `check-widget.py`: ~12-20 s for both viewports and screenshots.
+- `check-widget.py`: ~10 s for one widget (parallel viewports); a multi-file batch shares one Chromium per viewport (~12-13 s total for several); cached PASS ~0.1 s.
+- `make-widget.py`: build (~1.7 s) + check; on PASS also composes a desktop/mobile `montage.png` with labels (Pillow interpreter is auto-discovered; if unavailable the montage is skipped, check still runs).
+- `vision_analyze`: roughly 35-80 s per screenshot; prefer one call on the montage (desktop + mobile side by side) instead of serial per-screenshot calls.
 - `browser_exec` targeted follow-ups: a few seconds each; DOM probes and screenshots are cheap relative to vision.
 - Build/export and terminal commands: single-digit seconds.
 
@@ -31,10 +34,10 @@ Therefore: one `check-widget.py` run, fix failures, then at most 1-2 final visio
 
 ## Protocol
 
-1. Build the payload (derived: `node ~/.hermes/widget-lib/scripts/build-derived.mjs <dir> <slug>`; library: `pnpm typecheck && pnpm export <Name>`).
-2. Run `~/.hermes/widget-lib/scripts/check-widget.py <absolute path>`; if it exits 1, fix the listed failures and rerun. Do not spend a vision call while the check is FAIL.
+1. Build the payload (derived: `python3 ~/.hermes/widget-lib/scripts/make-widget.py <dir> <slug>`, or `node ~/.hermes/widget-lib/scripts/build-derived.mjs <dir> <slug>`; library: `pnpm typecheck && pnpm export <Name>`).
+2. `make-widget.py` already runs `check-widget.py --source <dir>` and stops on FAIL; for raw HTML run `~/.hermes/widget-lib/scripts/check-widget.py <absolute path> [<more.html> ...]`. If it exits 1, fix the listed failures and rerun. Do not spend a vision call while the check is FAIL. Rebuilding unchanged HTML is cached; do not use `--no-cache` routinely.
 3. When the script passes, optionally run one targeted `browser_exec` pass for interactions it skipped: move sliders and read values back against an independent calculation, click controls by accessible name and read state, check intentionally scrollable areas (code view: `whiteSpace === 'pre'`, `pre.scrollWidth > pre.clientWidth`), and check computed colors in light and dark (`Emulation.setEmulatedMedia` with `prefers-color-scheme`).
-4. Run 1-2 final `vision_analyze` calls on the saved desktop/mobile screenshots with a focused question (overlap, clipping, legibility, correct copy). If vision finds an issue, fix it, rerun `check-widget.py`, then do one final vision pass.
+4. Run 1-2 final `vision_analyze` calls on the saved desktop/mobile screenshots or the PASS `montage.png` with a focused question (overlap, clipping, legibility, correct copy). If vision finds an issue, fix it, rerun `check-widget.py`, then do one final vision pass.
 5. For standalone/game payloads: run `check-widget.py <path> --max-height 520` for the taller canvas, click Start, send real CDP key/pointer events, and inspect HUD/state. Hermes' inline `::preview` frame is `sandbox="allow-scripts"` only, so downloads, file pickers and popups can be blocked there; test those top-level and report the limitation rather than treating it as a widget bug.
 
 ## Evidence to keep in the reply
