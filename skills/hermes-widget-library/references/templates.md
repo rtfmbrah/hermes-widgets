@@ -210,7 +210,7 @@ Shared quiet viewport caption used through `ThreeScene`'s `#overlay` slot: `roun
 | `fullscreenLabel` | `'Fullscreen'` | Button aria-label/title while normal; pass localized copy for German widgets |
 | `exitFullscreenLabel` | `'Exit fullscreen'` | Button aria-label/title while fullscreen/expanded |
 
-The corner fullscreen button (`Maximize2`/`Minimize2`) has no border, background or frame — just the icon with a subtle hover highlight (`white/10` wash on dark hex `background`, `foreground/10` otherwise). It calls the Fullscreen API on the scene frame and fills the screen; when an embedding sandbox blocks fullscreen (Hermes inline `::preview` iframes have no `allowfullscreen`), it falls back to growing the frame in place (`width×1.35` under 520 px, `width×0.64` wider, clamped 320–640 px) and toggles back on the same button or `Escape`. Pass `:fullscreen="false"` to hide it.
+The corner fullscreen button (`Maximize2`/`Minimize2`) has no border, background or focus ring — just the icon with a subtle hover highlight (`white/10` wash on dark hex `background`, `foreground/10` otherwise). It calls the Fullscreen API on the scene frame and fills the screen; when an embedding sandbox blocks fullscreen (Hermes inline `::preview` iframes have no `allowfullscreen`), it falls back to an in-place full-bleed expansion (frame `width×1.45` under 520 px, `width×0.75` wider, clamped 360–780 px; hides `.hw-title`/`.hw-lead`, removes widget padding and frame rounding/border). Toggle back with the same button or `Escape`. Pass `:fullscreen="false"` to hide it.
 
 `@ready` emits `ThreeApi`: `{ scene, camera, renderer, controls, element, onFrame(cb) => stop, invalidate(), setAutoRotate(on), dispose() }`. `onFrame` receives `{ dt, elapsed }` in seconds.
 

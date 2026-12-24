@@ -66,13 +66,13 @@ const darkSurface = computed(() => {
 })
 
 const controlTone = computed(() => darkSurface.value
-  ? 'text-white/70 hover:bg-white/10 hover:text-white focus-visible:ring-white/40'
-  : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-foreground/30')
+  ? 'text-white/70 hover:bg-white/10 hover:text-white focus-visible:text-white'
+  : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:text-foreground')
 
 function expandFallback(): void {
   const width = frameEl.value?.clientWidth || window.innerWidth
-  const height = width < 520 ? width * 1.35 : width * 0.64
-  fallbackHeight.value = Math.max(320, Math.round(Math.min(640, height)))
+  const height = width < 520 ? width * 1.45 : width * 0.75
+  fallbackHeight.value = Math.max(360, Math.round(Math.min(780, height)))
 }
 
 async function toggleFullscreen(): Promise<void> {
@@ -342,16 +342,19 @@ onBeforeUnmount(() => {
   <div :class="bare ? 'h-full w-full' : ''">
     <div
       ref="frameEl"
-      :class="bare
-        ? 'relative h-full w-full overflow-hidden three-frame'
-        : 'relative w-full overflow-hidden rounded-[10px] border border-border bg-card three-frame'"
+      :class="[
+        bare
+          ? 'relative h-full w-full overflow-hidden three-frame'
+          : 'relative w-full overflow-hidden rounded-[10px] border border-border bg-card three-frame',
+        { 'is-expanded': fallbackHeight !== null },
+      ]"
       :style="{ height: frameHeight }"
     >
       <canvas ref="canvasEl" class="block h-full w-full cursor-grab touch-none active:cursor-grabbing" />
       <button
         v-if="fullscreen"
         type="button"
-        class="three-fullscreen absolute right-1.5 top-1.5 z-10 inline-flex size-7 items-center justify-center rounded-md border-0 bg-transparent p-0 transition-colors focus-visible:outline-none focus-visible:ring-1"
+        class="three-fullscreen absolute right-1.5 top-1.5 z-10 inline-flex size-7 items-center justify-center rounded-md border-0 bg-transparent p-0 transition-colors focus:outline-none focus-visible:outline-none"
         :class="controlTone"
         :aria-label="fullscreenTitle"
         :title="fullscreenTitle"
@@ -382,5 +385,20 @@ onBeforeUnmount(() => {
     border-radius: 0 !important;
     border-width: 0 !important;
     background: var(--card);
+  }
+  .three-frame.is-expanded {
+    border-radius: 0 !important;
+    border-left-width: 0 !important;
+    border-right-width: 0 !important;
+  }
+  :global(.hw-widget:has(.three-frame.is-expanded)) {
+    padding: 0;
+  }
+  :global(.hw-widget:has(.three-frame.is-expanded) > .mt-3) {
+    margin-top: 0;
+  }
+  :global(.hw-widget:has(.three-frame.is-expanded) .hw-title),
+  :global(.hw-widget:has(.three-frame.is-expanded) .hw-lead) {
+    display: none;
   }
 </style>
