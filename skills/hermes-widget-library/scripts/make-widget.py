@@ -72,6 +72,7 @@ def main() -> int:
     parser.add_argument("source", help="Directory containing Widget.vue")
     parser.add_argument("slug", help="Output slug (kebab-case)")
     parser.add_argument("--no-review", action="store_true", help="Skip the screenshot montage")
+    parser.add_argument("--scene", action="store_true", help="Use the taller scene-widget budgets (800 desktop / 680 mobile)")
     args = parser.parse_args()
 
     source = Path(args.source).expanduser().resolve()
@@ -90,8 +91,11 @@ def main() -> int:
         print((build.stderr or build.stdout).strip()[-2000:], file=sys.stderr)
         return 2
 
+    check_cmd = [sys.executable, str(SCRIPTS / "check-widget.py"), str(out_html), "--source", str(source)]
+    if args.scene:
+        check_cmd += ["--desktop-max-height", "800", "--mobile-max-height", "680"]
     check = subprocess.run(
-        [sys.executable, str(SCRIPTS / "check-widget.py"), str(out_html), "--source", str(source)],
+        check_cmd,
         text=True,
         capture_output=True,
     )
