@@ -26,7 +26,7 @@ Quick picks for one-off chat widgets built from the local `~/.hermes/widget-lib`
 | Matrix intensity | `@/components/chart/Heatmap.vue` | `:cells="[{ row, col, value }]"`, `:row-labels`, `:col-labels` |
 | Scatter/correlation | `@/components/chart/ScatterPlot.vue` | `:points="[{ x, y, group }]"`, `:groups`, `:trendline="true"` |
 | 3D explainer / spatial process | `@/components/three/ExplainerScene.vue` + `StepStage` | `:steps`, `:aspect="'680 / 210'"`, `:autoplay="false"`; subclasses via `ThreeScene` |
-| Free-orbit 3D model / scene (solar system, viewer) | `@/components/three/ThreeScene.vue` + `SceneHint.vue` | fixed `:height="330"` inside the widget, `:lights="false"`, `@ready="onReady"`, build objects in `onReady`; see section below |
+| Free-orbit 3D model / scene (solar system, viewer) | `@/components/three/ThreeScene.vue` + `SceneHint.vue` | omit `height` for the large default scene, `:lights="false"`, `@ready="onReady"`, build objects in `onReady`, build with `--scene`; see section below |
 | Standalone HTML/code/game preview | `@/components/html/HtmlView.vue` | `:html="fullSelfContainedHtml"`, `:filename`, `:height="420"` |
 | Study deck | `@/components/study/Flashcards.vue` | `:cards="[{ id, front, back }]"` |
 | Quick status/blocker list (no template needed) | plain markup with tokens | rows of dot + label + `text-muted-foreground` note; see starter `Widget.vue` |

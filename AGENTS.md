@@ -89,7 +89,7 @@ If `pnpm typecheck` or an export dies once with exit code 139 (SIGSEGV in `vue-t
 - [ ] Router decision made (`skills/widget-router`): widget is justified and uses the simplest fitting template.
 - [ ] Widget file + `registry.ts` entry created; slug matches the kebab-case export filename.
 - [ ] `pnpm typecheck` and `pnpm export <PascalName>` both exit 0; `dist/widgets/<slug>.html` exists.
-- [ ] `python3 ~/.hermes/widget-lib/scripts/make-widget.py <source-dir> <slug>` or `~/.hermes/widget-lib/scripts/check-widget.py <absolute path>` exits 0 (desktop 960 px + mobile 390 px, no overflow, height within 450 px desktop / 600 px mobile budgets, no JS errors).
+- [ ] `python3 ~/.hermes/widget-lib/scripts/make-widget.py <source-dir> <slug>` (add `--scene` for 3D scene widgets: 800 px desktop / 680 px mobile budgets) or `~/.hermes/widget-lib/scripts/check-widget.py <absolute path>` exits 0 (desktop 960 px + mobile 390 px, no overflow, height within 450 px desktop / 600 px mobile budgets unless `--scene`, no JS errors).
 - [ ] At most 1–2 final `vision_analyze` calls on the saved screenshots (text legible, no overlaps/clipping, all English).
 - [ ] Exported HTML copied to the Hermes widgets directory and attached to the reply with `::preview{file="<absolute path>.html"}` on its own line.
 - [ ] Skills/references updated if a template, prop, rule or example changed; improvements in a Hermes profile are ported back into `skills/` and committed.
